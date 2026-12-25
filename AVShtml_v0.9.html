@@ -1,0 +1,2830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Binaural Visual</title>
+<style>
+  :root { font-family: system-ui, sans-serif; color: #e8eaf0; background: #14161d; --accent: #7c8cf8; --auto: #ffb84d; --lfo: #c08cff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 24px; max-width: 880px; margin-inline: auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: .95rem; margin: 0 0 6px; color: #c9cfe0; font-weight: 600; }
+  .sub { color: #9aa3b5; font-size: .85rem; margin-bottom: 20px; }
+  .card { background: #1d2029; border: 1px solid #2c3040; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 12px; margin: 10px 0; flex-wrap: wrap; }
+  label { flex: 0 0 170px; font-size: .85rem; }
+  input[type=range] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+  input[type=range].auto { accent-color: var(--auto); }
+  input[type=number] { width: 86px; font: inherit; font-size: .85rem; background: #2c3040; color: #e8eaf0; border: 1px solid #3a3f55; border-radius: 8px; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+  input[type=number].short { width: 64px; }
+  .unit { font-size: .8rem; color: #9aa3b5; min-width: 18px; }
+  .val { min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; font-size: .85rem; color: #b9c1d6; }
+  .colors { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; align-items: center; padding: 4px; border-radius: 12px; border: 1px solid transparent; }
+  .colors.auto { border-color: var(--auto); }
+  .swatch { width: 46px; height: 46px; border-radius: 10px; border: 2px solid transparent; cursor: pointer; }
+  .swatch.active { border-color: #fff; transform: scale(1.08); }
+  input[type=color] { width: 46px; height: 46px; border: 1px solid #3a3f55; border-radius: 10px; background: #2c3040; padding: 3px; cursor: pointer; }
+  button { font: inherit; background: var(--accent); color: #10121a; border: 0; border-radius: 10px; padding: 10px 22px; font-weight: 600; cursor: pointer; }
+  button.big { font-size: 1.05rem; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.ghost, .toggle { background: #2c3040; color: #e8eaf0; border: 1px solid #3a3f55; font-weight: 500; }
+  button.small { padding: 6px 14px; font-size: .85rem; }
+  .toggle { padding: 7px 18px; min-width: 90px; }
+  .toggle.on { background: var(--accent); color: #10121a; border-color: var(--accent); font-weight: 700; }
+  .warn { background: #3a2430; border: 1px solid #84395b; border-radius: 12px; padding: 14px 16px; font-size: .85rem; line-height: 1.5; margin-bottom: 16px; }
+  .status { font-size: .78rem; color: #9aa3b5; font-variant-numeric: tabular-nums; }
+  .status.err { color: #ff8a8a; }
+  .readout { font-size: .82rem; color: #b9c1d6; background: #171a22; border: 1px solid #2c3040; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-variant-numeric: tabular-nums; line-height: 1.5; }
+  .note { font-size: .75rem; color: #8590a6; margin-top: 8px; line-height: 1.45; }
+  #fullscreenOverlay { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
+  .preset { background:#2c3040; color:#e8eaf0; border-radius: 8px; padding: 6px 12px; font-weight: 400; cursor: pointer; border: 1px solid #3a3f55; }
+  .presets { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  select { font: inherit; font-size: .85rem; background:#2c3040; color:#e8eaf0; border:1px solid #3a3f55; border-radius:8px; padding:6px 10px; }
+
+  /* mixer faders */
+  .faders { display: grid; grid-template-columns: repeat(16, 1fr); gap: 10px 4px; margin: 14px 0 4px; }
+  .fader { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .fader input[type=range] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 110px; min-width: 0; flex: none; margin: 0; }
+  .fader .fv { font-size: .62rem; color: #b9c1d6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fader .fl { font-size: .66rem; color: #8f99b0; }
+  .fader.auto .fl { color: var(--auto); font-weight: 700; }
+  .fader.muted .fl { color: #5a6175; text-decoration: line-through; }
+  @media (max-width: 620px) { .faders { grid-template-columns: repeat(8, 1fr); } }
+  .dim { opacity: .45; }
+  input[type=range].lfo { accent-color: var(--lfo); }
+  .fader.lfo .fl { color: var(--lfo); font-weight: 700; }
+  button.unit-btn { padding: 5px 10px; font-size: .78rem; min-width: 52px; }
+  /* LFOs */
+  .lfo-panel { border: 1px solid #3a3f55; border-radius: 10px; padding: 8px 12px; margin-top: 10px; background: #191c24; }
+  .lfo-panel.off { opacity: .55; }
+  .lfo-head { display: flex; align-items: center; gap: 10px; }
+  .lfo-name { font-weight: 600; font-size: .9rem; color: var(--lfo); flex: 0 0 auto; }
+  .lfo-meter { flex: 1; height: 8px; background: #252936; border-radius: 4px; position: relative; overflow: hidden; min-width: 60px; }
+  .lfo-meter i { position: absolute; top: 0; bottom: 0; background: var(--lfo); }
+  .lfo-meter::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #4a5068; }
+  .lfo-panel .row { margin: 6px 0; }
+  .lfo-panel .row > label { flex-basis: 110px; }
+  .lfo-info { font-size: .75rem; color: #8f99b0; font-variant-numeric: tabular-nums; }
+  .warnline { color: #ffb0b0; }
+  /* mixer preset slots */
+  .slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 6px; }
+  @media (max-width: 620px) { .slots { grid-template-columns: repeat(4, 1fr); } }
+  .slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .slot-name { padding: 8px 4px; font-size: .78rem; font-weight: 500; background: #2c3040; color: #e8eaf0; border: 1px solid #3a3f55; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot:not(.filled) .slot-name { color: #6f7890; font-style: italic; }
+  .slot.active .slot-name { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .slot-tools { display: flex; gap: 4px; }
+  .slot-tools button { flex: 1; padding: 3px 0; font-size: .7rem; border-radius: 6px; }
+  .slot-edit { width: 100%; font: inherit; font-size: .78rem; padding: 7px 4px; background: #14161d; color: #e8eaf0; border: 1px solid var(--accent); border-radius: 8px; }
+  details.freqs { margin-top: 10px; font-size: .78rem; color: #b9c1d6; }
+  details.freqs summary { cursor: pointer; color: #9aa3b5; }
+  #freqTable { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; width: 100%; }
+  #freqTable th, #freqTable td { text-align: right; padding: 2px 10px; border-bottom: 1px solid #262a37; }
+  #freqTable th:first-child, #freqTable td:first-child { text-align: left; }
+  #freqTable td:last-child { color: #8590a6; text-align: left; }
+
+  /* session */
+  .sess-time { font-variant-numeric: tabular-nums; font-size: 1.05rem; min-width: 150px; color: #e8eaf0; }
+  .inline { flex: none; display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+  #timeline { position: relative; margin-top: 12px; }
+  #ruler { display: block; width: 100%; height: 26px; cursor: pointer; border-radius: 6px 6px 0 0; }
+  #hscroll { position: relative; height: 10px; background: #1a1d26; cursor: pointer; touch-action: none; }
+  #hthumb { position: absolute; top: 2px; bottom: 2px; background: #4a5068; border-radius: 4px; min-width: 6px; }
+  #hscroll.full #hthumb { background: #2f3446; }
+  #playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--auto); pointer-events: none; z-index: 2; will-change: transform; }
+  .lane { margin-top: 8px; }
+  .lane-head { padding-left: 8px; display: flex; align-items: center; gap: 8px; font-size: .78rem; margin-bottom: 3px; min-height: 26px; }
+  .lane-name { font-weight: 600; color: #c9cfe0; }
+  .lane-val { color: var(--auto); font-variant-numeric: tabular-nums; min-width: 70px; }
+  .lane-hover { color: #8f99b0; font-variant-numeric: tabular-nums; flex: 1; }
+  .lane-head button { padding: 2px 9px; font-size: .78rem; border-radius: 6px; }
+  .lane-head input[type=color] { width: 30px; height: 24px; border-radius: 6px; padding: 1px; }
+  .lane-head input[type=color]:disabled { opacity: .3; cursor: default; }
+  .lane canvas { display: block; width: 100%; border-radius: 6px; touch-action: none; cursor: crosshair; }
+  button.ghost.on { border-color: var(--auto); color: var(--auto); }
+  progress { flex: 1; min-width: 160px; height: 10px; accent-color: var(--auto); }
+  #midiTable { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: .8rem; }
+  #midiTable td, #midiTable th { padding: 3px 6px; border-bottom: 1px solid #262a37; text-align: left; }
+  #midiTable th { color: #9aa3b5; font-weight: 500; }
+  #midiTable tr.mapped td:first-child { color: var(--auto); font-weight: 600; }
+  #midiTable button { padding: 3px 10px; font-size: .75rem; }
+  #midiTable .unitcell { color: #8590a6; }
+  details summary { cursor: pointer; font-size: .85rem; color: #c9cfe0; margin-top: 6px; }
+  .lanes-empty { font-size: .82rem; color: #8590a6; padding: 18px 4px; text-align: center; border: 1px dashed #2c3040; border-radius: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Binaural Visual</h1>
+<div class="sub">Binaural beats + synced light flicker · v7: curves &amp; zoom, WAV/MP4 export, MIDI</div>
+
+<div class="warn">⚠️ <b>Warning:</b> flickering light can trigger epileptic seizures in sensitive people. Do not use this application if you have epilepsy or are sensitive to flickering light. The flicker pauses above 30&nbsp;Hz (audio continues up to 40&nbsp;Hz).</div>
+
+<!-- Transport -->
+<div class="card">
+  <div class="row">
+    <button id="startBtn" class="big">▶ Start audio</button>
+    <button id="fsBtn" disabled>⛶ Flicker fullscreen</button>
+    <button id="stopFsBtn" hidden style="background:#84395b;color:#fff">✕ Exit fullscreen</button>
+  </div>
+  <div class="row" style="margin-bottom:0">
+    <button id="flickerBtn" class="ghost" disabled>◐ Flicker: ON</button>
+    <span class="status" id="status"></span>
+  </div>
+</div>
+
+<!-- Beat & tuning -->
+<div class="card">
+  <h2>Beat &amp; tuning</h2>
+  <div class="row">
+    <label>Beat frequency</label>
+    <input type="range" data-p="beat">
+    <input type="number" data-pn="beat" id="beatHz" min="0" max="40" step="0.01"><input type="number" id="beatBpm" min="0" max="2400" step="0.1" hidden>
+    <button id="beatUnit" class="ghost unit-btn" title="Enter the beat in Hz or in BPM (BPM ÷ 60 = Hz)">Hz</button>
+  </div>
+  <div class="row">
+    <label>HyperHarmonic</label>
+    <button id="hhBtn" class="toggle">OFF</button>
+  </div>
+  <div class="row" id="freeRow">
+    <label>Left base frequency</label>
+    <input type="range" data-p="base">
+    <input type="number" data-pn="base" min="20" max="1000" step="0.1"><span class="unit">Hz</span>
+  </div>
+  <div id="hhRows" style="display:none">
+    <div class="row">
+      <label>Tuning curve</label>
+      <select id="curve">
+        <option value="rise">Continuous rise</option>
+        <option value="octave">Octave steps</option>
+      </select>
+    </div>
+    <div class="row" id="riseRow">
+      <label>Rise</label>
+      <input type="range" data-p="rise">
+      <span class="val" data-pv="rise"></span>
+    </div>
+    <div class="row">
+      <label>Audibility threshold</label>
+      <input type="number" id="thr" min="1" max="200" step="1" value="20"><span class="unit">Hz</span>
+    </div>
+  </div>
+  <div class="row">
+    <label>Crossfade time</label>
+    <input type="range" data-p="xfade">
+    <span class="val" data-pv="xfade"></span>
+  </div>
+  <div class="readout" id="readout"></div>
+  <div class="note" id="curveNote"></div>
+  <div class="presets">
+    <button class="preset" data-b="0.5" data-c="100">Sleep 0.5 Hz</button>
+    <button class="preset" data-b="4" data-c="200">Delta 4 Hz</button>
+    <button class="preset" data-b="8" data-c="210">Theta 8 Hz</button>
+    <button class="preset" data-b="10" data-c="200">Alpha 10 Hz</button>
+    <button class="preset" data-b="18" data-c="240">Beta 18 Hz</button>
+    <button class="preset" data-b="40" data-c="200">Gamma 40 Hz</button>
+  </div>
+</div>
+
+<!-- Mixer -->
+<div class="card">
+  <h2>Mixer</h2>
+  <div class="row">
+    <label>Master volume</label>
+    <input type="range" data-p="master">
+    <span class="val" data-pv="master"></span>
+  </div>
+  <div class="row">
+    <label>Harmonic roll-off</label>
+    <input type="range" data-p="tilt">
+    <span class="val" data-pv="tilt"></span>
+  </div>
+  <div id="mixer" class="faders"></div>
+  <div class="row">
+    <label>Preset morph time</label>
+    <input type="range" data-p="morph">
+    <input type="number" data-pn="morph" min="0" max="30" step="0.1"><span class="unit">s</span>
+  </div>
+  <div id="slots" class="slots"></div>
+  <div class="presets">
+    <button class="preset" data-mix="fund">Fundamental only</button>
+    <button class="preset" data-mix="full">All harmonics</button>
+    <button class="preset" data-mix="odd">Odd harmonics</button>
+    <button class="preset" data-mix="low8">H1–H8</button>
+  </div>
+  <div class="note">The number above each fader is that harmonic's level in dB. The fader travel is logarithmic: the top half covers the loudest 20&nbsp;dB, the bottom half the quiet range down to −40&nbsp;dB, so you get fine control at low levels. <b>Harmonic roll-off</b> sets each harmonic's maximum level. At 6&nbsp;dB/octave (default, the spectrum of a sawtooth and of most acoustic instruments) H2 peaks at −6&nbsp;dB, H4 at −12, H8 at −18, H16 at −24, H32 at −30 and H48 at −34&nbsp;dB. 0 = all equal, 12 = very soft. The total is normalised, so the output never clips. Harmonics fade out automatically between 16 and 20&nbsp;kHz. Double-click a fader to reset it.<br><b>Preset slots</b> store the harmonic faders and the roll-off (not master volume). Click a slot's name to recall it. The faders then glide there over the morph time, in fader travel (0&nbsp;s = instant). Moving a fader during a morph takes that fader over. The built-in mixes below morph too. Slots are saved with the session.</div>
+  <details class="freqs">
+    <summary>Show all frequencies</summary>
+    <table id="freqTable"><thead><tr><th>H</th><th>Left</th><th>Right</th><th>Level</th><th></th></tr></thead><tbody></tbody></table>
+  </details>
+</div>
+
+<!-- Noise -->
+<div class="card">
+  <h2>Noise</h2>
+  <div class="row"><label>Level</label><input type="range" data-p="noiseLvl"><span class="val" data-pv="noiseLvl"></span></div>
+  <div class="row"><label>Colour</label>
+    <select id="noiseColor">
+      <option value="white">White (flat)</option>
+      <option value="pink">Pink (−3 dB/oct)</option>
+      <option value="brown">Brown (−6 dB/oct)</option>
+      <option value="blue">Blue (+3 dB/oct)</option>
+      <option value="violet">Violet (+6 dB/oct)</option>
+      <option value="gray">Gray (equal loudness)</option>
+    </select>
+  </div>
+  <div class="row"><label>Width (L/R)</label><input type="range" data-p="noiseWidth"><span class="val" data-pv="noiseWidth"></span></div>
+  <div class="row"><label>Pan</label><input type="range" data-p="noisePan"><span class="val" data-pv="noisePan"></span></div>
+  <div class="row"><label>Autopan depth</label><input type="range" data-p="noiseAP"><span class="val" data-pv="noiseAP"></span></div>
+  <div class="row"><label>Autopan rate</label>
+    <select id="noiseAPrate">
+      <option value="2">2 × beat</option>
+      <option value="1">1 × beat</option>
+      <option value="1/2">½ × beat</option>
+      <option value="1/4">¼ × beat</option>
+      <option value="1/8">⅛ × beat</option>
+      <option value="1/16">1/16 × beat</option>
+      <option value="1/32">1/32 × beat</option>
+      <option value="1/48">1/48 × beat</option>
+      <option value="1/64">1/64 × beat</option>
+    </select>
+    <span class="note" id="noiseAPhz" style="margin:0"></span>
+  </div>
+  <div class="row"><label>Autopan phase</label><input type="range" data-p="noiseAPph"><span class="val" data-pv="noiseAPph"></span></div>
+  <div class="row"><label>High-pass</label><input type="range" data-p="noiseHP">
+    <input type="number" data-pn="noiseHP" min="20" max="20000" step="1"><span class="unit">Hz</span></div>
+  <div class="row"><label>Low-pass</label><input type="range" data-p="noiseLP">
+    <input type="number" data-pn="noiseLP" min="20" max="20000" step="1"><span class="unit">Hz</span></div>
+  <div class="row"><label>Resonance (Q)</label><input type="range" data-p="noiseQ"><span class="val" data-pv="noiseQ"></span></div>
+  <div class="row"><label>AM depth</label><input type="range" data-p="noiseAM"><span class="val" data-pv="noiseAM"></span></div>
+  <div class="row"><label>AM shape</label>
+    <select id="noiseShape">
+      <option value="sin">Sine</option>
+      <option value="tri">Triangle</option>
+      <option value="square">Square (soft edges)</option>
+    </select>
+  </div>
+  <div class="row"><label>AM mode</label>
+    <select id="noiseAMmode">
+      <option value="mono">Mono (both ears together)</option>
+      <option value="stereo">Stereo (right ear offset)</option>
+      <option value="pingpong">Ping-pong (ears alternate)</option>
+    </select>
+  </div>
+  <div class="row" id="noiseAMstRow"><label>AM L/R offset</label><input type="range" data-p="noiseAMst"><span class="val" data-pv="noiseAMst"></span></div>
+  <div class="row"><label>AM phase</label><input type="range" data-p="noiseAMph"><span class="val" data-pv="noiseAMph"></span></div>
+  <div class="note">Noise is mixed on top of the harmonics (it isn't part of their normalisation). Master volume still applies. All colours have the same RMS level. Gray is an approximate equal-loudness curve (boosted lows and highs, a dip around 3.5&nbsp;kHz). <b>Width</b>: 0&nbsp;% = the same noise in both ears (centred), 100&nbsp;% = independent noise per ear (wide), at the same loudness. <b>Pan</b> is equal-power. <b>Autopan</b> sweeps the position around the pan setting at a multiple of the beat frequency. It is locked to the beat phase: at phase 0° the noise is furthest left at the start of a cycle. High-pass and low-pass are 12&nbsp;dB/oct filters. <b>Resonance</b> sets both filters' Q (0.71 = flat). <b>AM</b> pulses the noise at the beat frequency, locked to the same phase as the oscillators and the flicker: at 0° the noise is loudest when the flicker is brightest (with flicker phase offset 0°). <b>Stereo</b> AM delays the right ear's pulse by the L/R offset. <b>Ping-pong</b> = 180°, so the pulse alternates between the ears. Changing colour, AM shape or autopan rate crossfades in 10&nbsp;ms. The noise sequence is seeded, so exports are identical every time.</div>
+</div>
+
+<!-- Reverb -->
+<div class="card">
+  <h2>Reverb</h2>
+  <div class="row"><label>Reverb mix</label><input type="range" data-p="revMix"><span class="val" data-pv="revMix"></span></div>
+  <div class="row"><label>Impulse response</label>
+    <select id="revKind">
+      <option value="room">Synthetic: Room</option>
+      <option value="hall">Synthetic: Hall</option>
+      <option value="cathedral">Synthetic: Cathedral</option>
+      <option value="custom">Synthetic: Custom</option>
+      <option value="file">IR file</option>
+    </select>
+    <button id="revLoad" class="ghost small">Load IR file…</button>
+    <input type="file" id="revFile" accept="audio/*,.wav,.aif,.aiff,.flac" hidden>
+  </div>
+  <div class="note" id="revInfo" style="margin-top:0"></div>
+  <div class="row rev-synth"><label>Size</label><input type="range" id="revSize" min="0" max="100" step="1"><span class="val" id="revSizeV"></span></div>
+  <div class="row rev-synth"><label>Decay (RT60)</label><input type="range" id="revDecay" min="0" max="1000" step="1"><span class="val" id="revDecayV"></span></div>
+  <div class="row rev-synth"><label>Damping</label><input type="range" id="revDamp" min="0" max="100" step="1"><span class="val" id="revDampV"></span></div>
+  <div class="row"><label>Pre-delay</label><input type="range" id="revPre" min="0" max="200" step="1"><span class="val" id="revPreV"></span></div>
+  <div class="row"><label>Crossfeed</label><span class="inline"><input type="checkbox" id="revCross"> <span>True stereo: each ear's reverb also reaches the other ear</span></span></div>
+  <div class="note warnline" id="revCrossWarn" hidden>Crossfeed leaks each ear's carrier into the other ear. Both tones then meet in one ear and beat acoustically (monaural beating), which weakens the binaural separation. With a 2-channel IR file crossfeed isn't possible; it needs a 4-channel (true stereo) IR.</div>
+  <div class="row"><label>Export</label><span class="inline"><input type="checkbox" id="revTail"> <span>Add the reverb tail at the end of exports</span></span></div>
+  <div class="note"><b>Reverb mix</b> is an equal-power dry/wet balance, calculated in the audio engine, so it can be automated and mapped to MIDI. The level is set before the reverb, so when you lower it the tail rings out naturally. By default the left signal only feeds the left reverb and the right only the right (no crossfeed), so the binaural separation stays intact. The synthetic rooms are decorrelated noise with an exponential decay. They are generated the same way every time, so exports are reproducible. IR files: WAV/AIFF/FLAC, 1, 2 or 4 channels (4 = true stereo, only used with crossfeed on). The file is kept in this browser and embedded when you save a session. IR, size, decay, damping and pre-delay are settings, not automatable.</div>
+</div>
+
+<!-- Flicker -->
+<div class="card">
+  <h2>Flicker</h2>
+  <div class="row"><label>Intensity</label><input type="range" data-p="intensity"><span class="val" data-pv="intensity"></span></div>
+  <div class="row"><label>Style</label>
+    <select id="style">
+      <option value="sin">Soft (sine)</option>
+      <option value="square">On/off (square)</option>
+    </select>
+  </div>
+  <div class="row"><label>Phase offset</label><input type="range" data-p="phaseOff"><span class="val" data-pv="phaseOff"></span></div>
+  <div class="row"><label>AV correction</label><input type="range" id="avOff" min="-200" max="200" step="1" value="0"><span class="val" id="avOffVal">0 ms</span></div>
+  <div class="note">Phase 0° = brightest when left and right are in phase. AV correction: + = light later (e.g. for Bluetooth headphones). It's a calibration, so it isn't automatable.</div>
+  <div class="row" style="margin-top:12px"><label>Colour</label></div>
+  <div class="colors" id="colors"><input type="color" id="colorPick" title="Custom colour"></div>
+</div>
+
+<!-- LFOs -->
+<div class="card">
+  <h2>LFOs</h2>
+  <div class="row">
+    <select id="lfoAdd"></select>
+    <button id="lfoClear" class="ghost small">Remove all LFOs</button>
+  </div>
+  <div id="lfoList"></div>
+  <div class="note">An LFO moves a parameter up and down around its current value (static or envelope). <b>Amount</b> is a percentage of the parameter's full slider range; LFOs on the same parameter add up. <b>Rate</b>: free in Hz (0.0001 Hz = one cycle per 2.8 hours), synced to the beat (locked to the same phase as the oscillators and the flicker), or a <b>planet</b>: its orbital frequency transposed up by whole octaves into periods of 4–8 minutes (Hans Cousto's “Cosmic Octave” method; the octave control moves it further). Planets use sidereal orbits; Earth uses the tropical year and the Moon the synodic month, as in Cousto's tables. LFOs run all the time and restart at the session position when you press Play, so an export sounds like playing the session from the start. <b>Delay</b> and <b>Fade-in</b> count from that restart. Sample &amp; hold and smooth random are seeded, so exports are identical every time. Parameters with an LFO have a purple slider.</div>
+</div>
+
+<!-- Session -->
+<div class="card">
+  <h2>Session</h2>
+  <div class="row">
+    <button id="sPlay" class="small">▶ Play session</button>
+    <button id="sRewind" class="ghost small" title="Back to start">⏮</button>
+    <span class="sess-time" id="sTime">00:00.0 / 10:00</span>
+    <span class="inline">Length <input type="number" id="lenMin" class="short" min="0" max="600" step="1"> min
+      <input type="number" id="lenSec" class="short" min="0" max="59" step="1"> s</span>
+  </div>
+  <div class="row">
+    <span class="inline"><input type="checkbox" id="loop"> <span>Loop</span></span>
+    <span class="inline"><input type="checkbox" id="stretch" checked> <span>Scale envelopes when the length changes</span></span>
+  </div>
+  <div class="row">
+    <select id="addLane"></select>
+    <button id="saveBtn" class="ghost small">Save session…</button>
+    <button id="loadBtn" class="ghost small">Load session…</button>
+    <button id="clearBtn" class="ghost small">Remove all envelopes</button>
+    <input type="file" id="loadFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="row">
+    <b style="font-size:.85rem">Export</b>
+    <button id="expWav" class="ghost small">⬇ WAV audio</button>
+    <select id="wavBits"><option value="24">24-bit</option><option value="16">16-bit</option></select>
+    <button id="expVid" class="ghost small">⬇ MP4 video</button>
+    <select id="vidRes"><option value="1920x1080">1080p</option><option value="1280x720" selected>720p</option><option value="848x480">480p</option></select>
+    <span class="inline"><input type="checkbox" id="expWarn" checked> <span>start video with a 5 s warning screen</span></span>
+  </div>
+  <div class="row" id="expProg" hidden>
+    <progress id="expBar" max="1" value="0"></progress>
+    <span class="status" id="expText"></span>
+    <button id="expCancel" class="ghost small">Cancel</button>
+  </div>
+  <div class="row" style="margin-bottom:0">
+    <span class="inline">Zoom <button id="zoomOut" class="ghost small" title="Zoom out">−</button><button id="zoomIn" class="ghost small" title="Zoom in">+</button><button id="zoomFit" class="ghost small" title="Show the whole session">Fit</button></span>
+    <span class="note" style="margin:0">Ctrl/⌘ + scroll or pinch to zoom · Shift + scroll or swipe sideways to scroll</span>
+  </div>
+  <div id="timeline">
+    <canvas id="ruler"></canvas>
+    <div id="hscroll"><div id="hthumb"></div></div>
+    <div id="lanes"></div>
+    <div id="playhead"></div>
+  </div>
+  <div class="note"><b>Editing:</b> click in a lane to add a point, drag to move it, double-click or right-click to delete. Click or drag on the ruler to move the playhead. ◆ adds a point at the playhead with the parameter's current value: set a fader, then press ◆. Space bar = play/stop.<br>
+  <b>Behaviour:</b> while the session plays, automated controls (orange) follow their envelope. When stopped, every fader works live again, starting from where the envelope left it. Your work is autosaved in this browser; use <i>Save session…</i> to keep a file.</div>
+</div>
+
+<!-- MIDI -->
+<div class="card">
+  <h2>MIDI</h2>
+  <div class="row">
+    <button id="midiBtn" class="ghost small">Enable MIDI</button>
+    <select id="midiIn" disabled><option value="">— no input —</option></select>
+    <select id="midiCh"></select>
+    <span class="status" id="midiMon"></span>
+  </div>
+  <details id="midiDetails">
+    <summary>CC assignments <span id="midiCount"></span></summary>
+    <table id="midiTable"><thead><tr><th>Target</th><th>CC</th><th></th><th>Min</th><th>Max</th><th></th></tr></thead><tbody></tbody></table>
+  </details>
+  <div class="note">Press <b>Learn</b> and move a knob or fader to assign it (Esc cancels), or type a CC number. <b>Min/Max</b> set the range the controller covers: e.g. beat 8–12&nbsp;Hz for fine control instead of 0–40&nbsp;Hz in 128 coarse steps. Frequencies with a log scale (base frequency) are mapped logarithmically. Buttons: values ≥&nbsp;64 count as on/pressed. MIDI moves the same controls as the mouse, so during session playback the envelopes win for automated parameters. Assignments are remembered in this browser.</div>
+</div>
+
+<div id="fullscreenOverlay"></div>
+
+<!-- ============ Shared core: used by the audio engine AND the interface ============ -->
+<script id="core-src" type="text/plain">
+const NH = 48;
+const PDEFS = {
+  beat:      { label: 'Beat frequency',       min: 0,    max: 40,   unit: 'Hz',     dec: 2 },
+  base:      { label: 'Left base frequency',  min: 20,   max: 1000, unit: 'Hz',     dec: 1, log: true },
+  rise:      { label: 'Rise',                 min: 0,    max: 10,   unit: '×',      dec: 1 },
+  xfade:     { label: 'Crossfade time',       min: 0.05, max: 5,    unit: 's',      dec: 2 },
+  master:    { label: 'Master volume',        min: 0,    max: 100,  unit: '%',      dec: 0 },
+  tilt:      { label: 'Harmonic roll-off',    min: 0,    max: 12,   unit: 'dB/oct', dec: 1 },
+  intensity: { label: 'Flicker intensity',    min: 0,    max: 100,  unit: '%',      dec: 0, visual: true },
+  phaseOff:  { label: 'Flicker phase offset', min: 0,    max: 359,  unit: '°',      dec: 0, visual: true },
+  morph:     { label: 'Preset morph time',    min: 0,    max: 30,   unit: 's',      dec: 1, visual: true },
+  noiseLvl:  { label: 'Noise level',          min: 0,    max: 100,  unit: '',       dec: 1, db: true },
+  noiseWidth:{ label: 'Noise width',          min: 0,    max: 100,  unit: '%',      dec: 0 },
+  noiseHP:   { label: 'Noise high-pass',      min: 20,   max: 20000, unit: 'Hz',    dec: 0, log: true },
+  noiseLP:   { label: 'Noise low-pass',       min: 20,   max: 20000, unit: 'Hz',    dec: 0, log: true },
+  noiseQ:    { label: 'Noise resonance (Q)',  min: 0.5,  max: 10,   unit: '',       dec: 2, log: true },
+  noiseAM:   { label: 'Noise AM depth',       min: 0,    max: 100,  unit: '%',      dec: 0 },
+  noiseAMph: { label: 'Noise AM phase',       min: 0,    max: 359,  unit: '°',      dec: 0 },
+  noiseAMst: { label: 'Noise AM L/R offset',  min: 0,    max: 180,  unit: '°',      dec: 0 },
+  noisePan:  { label: 'Noise pan',            min: -100, max: 100,  unit: '',       dec: 0, pan: true },
+  noiseAP:   { label: 'Noise autopan depth',  min: 0,    max: 100,  unit: '%',      dec: 0 },
+  noiseAPph: { label: 'Noise autopan phase',  min: 0,    max: 359,  unit: '°',      dec: 0 },
+  revMix:    { label: 'Reverb mix',           min: 0,    max: 100,  unit: '%',      dec: 0 },
+};
+// Noise switches (static, in S): colour, AM shape, AM stereo mode, autopan rate (× beat frequency).
+const NOISE_COLORS = ['white', 'pink', 'brown', 'blue', 'violet', 'gray'];
+const NOISE_SHAPES = ['sin', 'tri', 'square'];
+const NOISE_AM_MODES = ['mono', 'stereo', 'pingpong'];
+const NOISE_AP_RATES = ['2', '1', '1/2', '1/4', '1/8', '1/16', '1/32', '1/48', '1/64'];
+// Divisor per rate (0 = multiplier rate). The beat-cycle counter wraps at CYC_WRAP, which every divisor
+// divides, so divided autopan rates never jump at the wrap.
+const NOISE_AP_DIV = NOISE_AP_RATES.map(r => r.includes('/') ? +r.split('/')[1] : 0), CYC_WRAP = 3 * (1 << 20);
+for (let h = 1; h <= NH; h++) PDEFS['h' + h] = { label: 'H' + h + (h === 1 ? ' (fundamental)' : ''), min: 0, max: 100, unit: '', dec: 1, fader: true, h };
+
+// Noise output scale (white at level 100 → peak ±NOISE_SCALE before master). COLOR_SCALE matches every
+// colour to white's RMS (measured, full band; same order as NOISE_COLORS).
+const TAU_ = 2 * Math.PI;
+// ---- LFOs (evaluated in the engine per 32-sample sub-block; flicker targets on the main thread)
+const LFO_WAVES = { sine: 'Sine', triangle: 'Triangle', ellipse: 'Elliptical', sawup: 'Saw up', sawdown: 'Saw down', square: 'Square', sh: 'Sample & hold', smooth: 'Smooth random' };
+const LFO_SYNC = ['4', '2', '1', '1/2', '1/4', '1/8', '1/16', '1/32', '1/64'];
+const LFO_MIN_HZ = 0.0001, LFO_MAX_HZ = 40;           // 0.0001 Hz = one cycle per 2.8 hours
+// Planets: [name, period in days, which period]. NASA planetary fact sheets / IAU; Earth = tropical year
+// and Moon = synodic month as in Hans Cousto's "Cosmic Octave", so the tones can be cross-checked.
+const PLANETS = [
+  ['Mercury', 87.9691, 'sidereal orbit'], ['Venus', 224.70069, 'sidereal orbit'], ['Earth', 365.24219, 'tropical year'],
+  ['Moon', 29.530589, 'synodic month'], ['Mars', 686.9796, 'sidereal orbit'], ['Jupiter', 4332.589, 'sidereal orbit'],
+  ['Saturn', 10759.22, 'sidereal orbit'], ['Uranus', 30685.4, 'sidereal orbit'], ['Neptune', 60189, 'sidereal orbit'],
+  ['Pluto', 90560, 'sidereal orbit (dwarf planet)'],
+];
+const PLANET_BAND = 1 / 480;                          // octave-transposed into [1/480, 1/240) Hz = periods 4–8 min
+const planetHz = i => 1 / (PLANETS[i][1] * 86400);
+const planetOct = i => Math.ceil(Math.log2(PLANET_BAND / planetHz(i)));   // octaves up into the band
+// Cousto tone: the octave in [128, 256) Hz (audible reference, e.g. Earth 136.10, Moon 210.42).
+const planetTone = i => { const f = planetHz(i); return f * Math.pow(2, Math.ceil(Math.log2(128 / f))); };
+// Every LFO has two parameters of its own, so they can be automated and MIDI-mapped like any other:
+// lfo<seed>_amt (−100…100 % of the target's range) and lfo<seed>_rate (Hz, used in free mode).
+const lfoParamIds = seed => ['lfo' + seed + '_amt', 'lfo' + seed + '_rate'];
+function registerLfoDefs(list) {
+  for (const id in PDEFS) if (PDEFS[id].lfoSeed && !list.some(l => l.seed === PDEFS[id].lfoSeed)) delete PDEFS[id];
+  for (const l of list) {
+    const tl = PDEFS[l.target] ? PDEFS[l.target].label : l.target, [a, r] = lfoParamIds(l.seed);
+    PDEFS[a] = { label: `LFO ${l.seed} amount (${tl})`, min: -100, max: 100, unit: '%', dec: 0, lfoSeed: l.seed };
+    PDEFS[r] = { label: `LFO ${l.seed} rate (${tl})`, min: LFO_MIN_HZ, max: LFO_MAX_HZ, unit: 'Hz', dec: 4, log: true, lfoSeed: l.seed };
+  }
+}
+// rate = the LFO's rate parameter (free mode); planets have their own rate.
+function lfoRateHz(l, rate) {
+  if (l.mode === 'planet') { const i = Math.max(0, PLANETS.findIndex(p => p[0] === l.planet)); return planetHz(i) * Math.pow(2, planetOct(i) + (l.oct || 0)); }
+  const r = Number.isFinite(rate) ? rate : +l.rate || 0.1;
+  return Math.min(LFO_MAX_HZ, Math.max(LFO_MIN_HZ, r));
+}
+// Cycles of an LFO at LFO time t (s) and B = beat cycles (counter + beat phase, continuous), for a
+// constant rate. (The engine integrates free/planet phases instead, so a changing rate never jumps.)
+function lfoCycles(l, t, B, rate) {
+  const ph = (l.phase || 0) / 360;
+  if (l.mode === 'beat') { const r = l.sync || '1'; return (r.includes('/') ? B / +r.split('/')[1] : B * +r) + ph; }
+  return lfoRateHz(l, rate) * t + ph;
+}
+const lfoHash = (seed, k) => { let h = Math.imul(seed ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(k | 0, 0xC2B2AE35); h ^= h >>> 15; h = Math.imul(h, 0x2C1B3C6D); h ^= h >>> 12; h = Math.imul(h, 0x297A2D39); h ^= h >>> 15; return (h >>> 0) / 2147483648 - 1; };
+// Waveform value −1..1 at cycle position x (phase 0 = start of the cycle). Random shapes are seeded per
+// LFO and per cycle, so they are reproducible (export) and seek-exact.
+function lfoWave(w, x, seed) {
+  const k = Math.floor(x), p = x - k;
+  switch (w) {
+    case 'triangle': return p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4;
+    case 'ellipse': { const q = p < 0.5 ? 4 * p - 1 : 4 * p - 3, y = Math.sqrt(Math.max(0, 1 - q * q)); return p < 0.5 ? y : -y; }
+    case 'sawup': return 2 * p - 1;
+    case 'sawdown': return 1 - 2 * p;
+    case 'square': return p < 0.5 ? 1 : -1;
+    case 'sh': return lfoHash(seed, k);
+    case 'smooth': { const a = lfoHash(seed, k), b = lfoHash(seed, k + 1), u = 0.5 - 0.5 * Math.cos(Math.PI * p); return a + (b - a) * u; }
+    default: return Math.sin(TAU_ * p);
+  }
+}
+// Contribution in slider space (fraction of the full range) at cycle position cyc (incl. phase), LFO
+// time t (for delay / fade-in) and amount amt (%).
+function lfoShape(l, cyc, t, amt) {
+  if (!l.on) return 0;
+  const d = +l.delay || 0, f = +l.fade || 0, env = t < d ? 0 : f > 0 ? Math.min(1, (t - d) / f) : 1;
+  if (!env) return 0;
+  let m = lfoWave(l.wave, cyc, l.seed | 0);
+  if (l.uni) m = (m + 1) / 2;
+  return (amt || 0) / 100 * m * env;
+}
+// Constant-rate form (l.amount, l.rate): used by tests and as the reference.
+function lfoValue(l, t, B) { return lfoShape(l, lfoCycles(l, t, B), t, +l.amount || 0); }
+// Output safety knee (after dry + reverb are summed): transparent below 0.9, soft above (slope 1 at the
+// knee), ceiling 0.999, so it never reaches 1 even for huge inputs (tanh rounds to 1 in floating point).
+function outKnee(x) { return x > 0.9 || x < -0.9 ? Math.sign(x) * (0.9 + 0.099 * Math.tanh((Math.abs(x) - 0.9) / 0.099)) : x; }
+// Reverb mix (0–100 %) → equal-power dry / wet (send) gains.
+function revGains(mix) { const a = Math.PI / 2 * Math.min(100, Math.max(0, mix || 0)) / 100; return [Math.cos(a), Math.sin(a)]; }
+const NOISE_SCALE = 0.4, COLOR_SCALE = [1, 0.344, 0.0921, 0.571, 0.79, 0.687];
+function clampP(def, v) { return Math.min(def.max, Math.max(def.min, v)); }
+function toNorm(def, v) {
+  v = clampP(def, v);
+  return def.log ? Math.log(v / def.min) / Math.log(def.max / def.min) : (v - def.min) / (def.max - def.min);
+}
+function fromNorm(def, n) {
+  n = Math.min(1, Math.max(0, n));
+  return def.log ? def.min * Math.pow(def.max / def.min, n) : def.min + n * (def.max - def.min);
+}
+// Preset morph: linear in slider space from m.from[id] to m.to[id] at progress u (0..1).
+function morphValue(m, id, u) {
+  const d = PDEFS[id], a = toNorm(d, m.from[id]);
+  return fromNorm(d, a + (toNorm(d, m.to[id]) - a) * Math.min(1, Math.max(0, u)));
+}
+// Segment curvature c (−1..1), stored as 3rd element of the segment's FIRST point. 0 = straight,
+// > 0 = slow start / fast end (exponential feel), < 0 = fast start / slow end.
+function curveU(u, c) { if (!c) return u; const a = c * 5; return (Math.exp(a * u) - 1) / (Math.exp(a) - 1); }
+// Envelope: sorted [[time s, value, curve?], ...]. Before the first / after the last point it holds.
+// Interpolation is linear in slider space (so exponential for log parameters like base frequency).
+function evalEnv(def, pts, t) {
+  const n = pts.length;
+  if (!n) return undefined;
+  if (t <= pts[0][0]) return pts[0][1];
+  if (t >= pts[n - 1][0]) return pts[n - 1][1];
+  let i = 1;
+  while (pts[i][0] < t) i++;
+  const t0 = pts[i - 1][0], v0 = pts[i - 1][1], t1 = pts[i][0], v1 = pts[i][1];
+  const u = curveU(t1 > t0 ? (t - t0) / (t1 - t0) : 1, pts[i - 1][2] || 0);
+  return def.log ? v0 * Math.pow(v1 / v0, u) : v0 + (v1 - v0) * u;
+}
+// Fader law: position 0..100 → amplitude, 40 dB range (100 = 0 dB, 50 = −20 dB, 0 = off).
+function faderGain(p) { return p <= 0 ? 0 : Math.pow(10, -2 * (1 - p / 100)); }
+// Roll-off in dB per octave of harmonic number: H1 0 dB, H2 −tilt, H4 −2·tilt, ...
+function harmonicGain(h, p, tilt) { return faderGain(p) * Math.pow(h, -tilt / 6.0206); }
+function masterGain(p) { const x = p / 100; return x * x * 0.5; }
+
+// Tuning. v: { beat, base, rise, thr, hyper, curve }, st: { lastCenter, lastOct } (kept between calls).
+// A = centre/base frequency; k = 1 → offsets ∓beat/2, k = 0 → left = h·A, right = h·A + beat.
+// regime: when it changes, the engine crossfades instead of gliding.
+function computeTuning(v, st) {
+  if (!v.hyper) return { A: v.base, k: 0, regime: 'free' };
+  const thr = Math.min(Math.max(+v.thr || 20, 1), 500);
+  if (v.curve !== 'octave') return { A: thr + (v.rise + 0.5) * v.beat, k: 1, regime: 'rise' };
+  const oct = beat => { let c = beat, n = 0; while (!(c - beat / 2 > thr) && n < 64) { c *= 2; n++; } return [c, n]; };
+  if (v.beat > 0) { const r = oct(v.beat); st.lastCenter = r[0]; st.lastOct = r[1]; }
+  else if (st.lastCenter == null) { const r = oct(10); st.lastCenter = r[0]; st.lastOct = r[1]; }
+  return { A: st.lastCenter, k: 1, regime: 'oct' + st.lastOct };
+}
+</script>
+
+<!-- ============ AudioWorklet: oscillator bank + session clock ============ -->
+<script id="worklet-src" type="text/plain">
+// Two banks of NH oscillator pairs, so a tuning jump can crossfade between old and new tuning.
+// Per bank and harmonic h: left = h·A + offL, right = h·A + offR, with offR − offL = beat (always).
+// The beat is shared and smoothed per sample, so every pair in every bank has phase difference
+// exactly ∫beat dt = beatPhase. A new bank starts with phL = 0, phR = beatPhase → no beat jump.
+// Envelopes are evaluated HERE (per 128-sample block), on the audio clock, so automation keeps
+// running even when the browser tab is in the background.
+class BinauralBank extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.fLo = Math.min(16000, 0.36 * sampleRate);   // harmonics fade out 16–20 kHz → no aliasing
+    this.fHi = Math.min(20000, 0.45 * sampleRate);
+    this.banks = [this.makeBank(), this.makeBank()];
+    this.active = 0;
+    this.g = new Float64Array(NH); this.tG = new Float64Array(NH);
+    this.beat = 0; this.tBeat = 0; this.master = 0; this.tMaster = 0; this.xfadeSec = 1;
+    this.beatPhase = 0; this.blocks = 0;
+    this.stat = null; this.vals = {}; this.env = {}; this.envIds = [];
+    this.tun = { lastCenter: null, lastOct: -1 }; this.regime = null;
+    this.playing = false; this.sessT = 0; this.len = 600; this.loop = false; this.seq = 0;
+    this.morph = null; this.morphId = -1; this.morphU = 1;   // preset morph, runs on the audio clock
+    // noise: two xorshift32 sources with fixed seeds (exports are reproducible) → colour filter per
+    // source → equal-power width mix → HP → LP per channel → AM (mono/stereo/ping-pong) → pan/autopan.
+    this.rng1 = 0x2545F491; this.rng2 = 0x6C8E9CF5;
+    this.cs = new Float64Array(44);                 // colour state, 22 per source (see colour())
+    this.bq = new Float64Array(16);                 // x1,x2,y1,y2 × (HP L, HP R, LP L, LP R)
+    this.cHP = new Float64Array(5); this.cLP = new Float64Array(5);
+    this.cGray = new Float64Array(15);              // gray: low shelf, presence dip, high shelf
+    this.rbj(this.cGray, 0, 'lowshelf', 120, 0, 16); this.rbj(this.cGray, 5, 'peak', 3500, 1, -7); this.rbj(this.cGray, 10, 'highshelf', 12000, 0, 7);
+    this.brownA = Math.exp(-2 * Math.PI * 20 / sampleRate);   // leaky integrator, corner 20 Hz
+    this.nG = 0; this.nCs = 0.7071; this.nSn = 0.7071; this.amD = 0; this.amPh = 0; this.amOff = 0;
+    this.pan = 0; this.apD = 0; this.apPh = 0;
+    this.col = 0; this.colF = 1;                    // colour now sounding + fade (switching = 10 ms dip)
+    this.shCur = 0; this.shPrev = 0; this.shX = 1;  // AM shape crossfade (10 ms)
+    this.apCur = 1; this.apPrev = 1; this.apX = 1;  // autopan rate crossfade (10 ms)
+    this.cyc = 0;                                   // beat cycles counted (for divided autopan rates)
+    this.fHP = 20; this.fLP = 20000; this.fQ = 0.7071; this.fKey = '';
+    this.nOn = false; this.nL = 0; this.nR = 0;
+    this.dryG = 1; this.wetG = 0;                   // reverb mix (dry → output 0, wet send → output 1)
+    // LFOs: clock lfoT (s) runs always and restarts at the session position on Play
+    this.lfos = []; this.lfoAll = []; this.lst = new Map(); this.lacc = {}; this.lfoT = 0; this.lv = {}; this.lfoIds = new Set();
+    this.cFast = 1 - Math.exp(-1 / (0.001 * sampleRate));   // 1 ms smoothing for LFO-modulated params
+    this.fast = { beat: false, A: false, master: false, rev: false, noise: false, filt: false, g: new Uint8Array(NH) };
+    this.coef = 1 - Math.exp(-1 / (0.02 * sampleRate)); // 20 ms glide
+    this.port.onmessage = (e) => this.onMsg(e.data);
+  }
+  // RBJ cookbook biquad, normalised. Resonance is compensated by 1/√(peak gain), so turning Q up
+  // makes a peak without the whole filter getting much louder (and without going thin either).
+  biquad(c, type, f, Q) {
+    f = Math.min(f, 0.45 * sampleRate);
+    const w0 = 2 * Math.PI * f / sampleRate, cw = Math.cos(w0), al = Math.sin(w0) / (2 * Q), a0 = 1 + al;
+    const peak = Q > Math.SQRT1_2 ? Q / Math.sqrt(1 - 1 / (4 * Q * Q)) : 1, k = 1 / (a0 * Math.sqrt(peak));
+    if (type === 'lp') { c[0] = (1 - cw) / 2 * k; c[1] = (1 - cw) * k; c[2] = c[0]; }
+    else { c[0] = (1 + cw) / 2 * k; c[1] = -(1 + cw) * k; c[2] = c[0]; }
+    c[3] = -2 * cw / a0; c[4] = (1 - al) / a0;
+  }
+  // RBJ shelf / peaking EQ into c[o..o+4] (b0, b1, b2, a1, a2), normalised; shelves use S = 1.
+  rbj(c, o, type, f, Q, dB) {
+    const A = Math.pow(10, dB / 40), w0 = 2 * Math.PI * f / sampleRate, cw = Math.cos(w0), sw = Math.sin(w0);
+    let b0, b1, b2, a0, a1, a2;
+    if (type === 'peak') { const al = sw / (2 * Q); b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; }
+    else {
+      const al = sw / 2 * Math.SQRT2, r = 2 * Math.sqrt(A) * al, sg = type === 'lowshelf' ? 1 : -1;
+      b0 = A * ((A + 1) - sg * (A - 1) * cw + r); b1 = 2 * sg * A * ((A - 1) - sg * (A + 1) * cw); b2 = A * ((A + 1) - sg * (A - 1) * cw - r);
+      a0 = (A + 1) + sg * (A - 1) * cw + r; a1 = -2 * sg * ((A - 1) + sg * (A + 1) * cw); a2 = (A + 1) + sg * (A - 1) * cw - r;
+    }
+    c[o] = b0 / a0; c[o + 1] = b1 / a0; c[o + 2] = b2 / a0; c[o + 3] = a1 / a0; c[o + 4] = a2 / a0;
+  }
+  // Colour filter for one source; state s[o..o+21]: pink b0..b6 (0–6), previous pink (7), brown (8),
+  // previous white (9), gray biquads x1,x2,y1,y2 ×3 (10–21).
+  colour(x, s, o, col) {
+    switch (col) {
+      case 0: return x;                                           // white
+      case 1: case 3: {                                           // pink (Kellet); blue = d/dt pink (+3 dB/oct)
+        s[o] = 0.99886 * s[o] + x * 0.0555179; s[o + 1] = 0.99332 * s[o + 1] + x * 0.0750759; s[o + 2] = 0.96900 * s[o + 2] + x * 0.1538520;
+        s[o + 3] = 0.86650 * s[o + 3] + x * 0.3104856; s[o + 4] = 0.55000 * s[o + 4] + x * 0.5329522; s[o + 5] = -0.7616 * s[o + 5] - x * 0.0168980;
+        const p = s[o] + s[o + 1] + s[o + 2] + s[o + 3] + s[o + 4] + s[o + 5] + s[o + 6] + x * 0.5362; s[o + 6] = x * 0.115926;
+        if (col === 1) return p;
+        const d = p - s[o + 7]; s[o + 7] = p; return d;
+      }
+      case 2: return (s[o + 8] = this.brownA * s[o + 8] + x);     // brown: leaky integrator (−6 dB/oct)
+      case 4: { const d = x - s[o + 9]; s[o + 9] = x; return d; } // violet: first difference (+6 dB/oct)
+      default: {                                                  // gray: rough inverse equal-loudness
+        const c = this.cGray;
+        for (let k = 0; k < 3; k++) {
+          const q = o + 10 + 4 * k, b = 5 * k;
+          const y = c[b] * x + c[b + 1] * s[q] + c[b + 2] * s[q + 1] - c[b + 3] * s[q + 2] - c[b + 4] * s[q + 3];
+          s[q + 1] = s[q]; s[q] = x; s[q + 3] = s[q + 2]; s[q + 2] = y; x = y;
+        }
+        return x;
+      }
+    }
+  }
+  // AM shape, m in −1..1 with m = 1 at phase 0 (loudest).
+  amShape(sh, ph) {
+    if (sh === 0) return Math.cos(TAU_ * ph);
+    if (sh === 1) { const f = ph - Math.floor(ph); return 4 * Math.abs(f - 0.5) - 1; }
+    return Math.tanh(this.sqK * Math.cos(TAU_ * ph)) * this.sqN;   // soft square, ≈ 2 ms edges
+  }
+  // autopan phase for rate code r (index in NOISE_AP_RATES); divided rates count beat cycles
+  apPhase(r, bp) {
+    if (r === 0) { const x = 2 * bp; return x - Math.floor(x); }
+    if (r === 1) return bp;
+    const D = NOISE_AP_DIV[r]; return ((this.cyc % D) + bp) / D;
+  }
+  // per block: targets, filter coefficients; returns whether noise runs in this block
+  noiseBlock(v, n) {
+    const ci = Math.max(0, NOISE_COLORS.indexOf(v.noiseColor));
+    this.tNG = faderGain(v.noiseLvl) * NOISE_SCALE;
+    this.nOn = this.tNG > 0 || this.nG > 1e-9;
+    if (!this.nOn) return false;
+    this.tCol = ci;
+    const th = Math.PI / 4 * v.noiseWidth / 100; this.tCs = Math.cos(th); this.tSn = Math.sin(th);
+    this.tAmD = v.noiseAM / 100; this.tAmPh = v.noiseAMph / 360;
+    const mode = NOISE_AM_MODES.indexOf(v.noiseAMmode);
+    const nv = (x, d) => Number.isFinite(x) ? x : d;   // params missing (older callers) → defaults
+    this.tAmOff = mode === 2 ? 0.5 : mode === 1 ? nv(v.noiseAMst, 90) / 360 : 0;
+    this.tPan = nv(v.noisePan, 0) / 100; this.tApD = nv(v.noiseAP, 0) / 100; this.tApPh = nv(v.noiseAPph, 0) / 360;
+    const sh = Math.max(0, NOISE_SHAPES.indexOf(v.noiseShape));
+    if (sh !== this.shCur) { this.shPrev = this.shCur; this.shCur = sh; this.shX = 0; }
+    const ap = NOISE_AP_RATES.indexOf(v.noiseAPrate), apR = ap < 0 ? 1 : ap;
+    if (apR !== this.apCur) { this.apPrev = this.apCur; this.apCur = apR; this.apX = 0; }
+    this.sqK = Math.min(1000, Math.max(1, 1 / (Math.PI * Math.max(Math.abs(this.tBeat), 1e-6) * 0.002))); this.sqN = 1 / Math.tanh(this.sqK);
+    if (!this.nInit) {   // first noise block: start at the settings (only the level fades in, like master)
+      this.nInit = true; this.col = ci; this.colF = 1; this.nCs = this.tCs; this.nSn = this.tSn; this.amD = this.tAmD; this.amPh = this.tAmPh;
+      this.amOff = this.tAmOff; this.pan = this.tPan; this.apD = this.tApD; this.apPh = this.tApPh; this.shPrev = this.shCur; this.shX = 1; this.apPrev = this.apCur; this.apX = 1;
+    }
+    const cb = this.fKey && !this.fast.filt ? 1 - Math.exp(-n / (0.02 * sampleRate)) : 1;   // 20 ms glide (log f); first block / LFO: jump
+    this.fHP *= Math.pow(v.noiseHP / this.fHP, cb); this.fLP *= Math.pow(v.noiseLP / this.fLP, cb); this.fQ *= Math.pow(v.noiseQ / this.fQ, cb);
+    const key = this.fHP.toPrecision(6) + ',' + this.fLP.toPrecision(6) + ',' + this.fQ.toPrecision(6);
+    if (key !== this.fKey) { this.fKey = key; this.biquad(this.cHP, 'hp', this.fHP, this.fQ); this.biquad(this.cLP, 'lp', this.fLP, this.fQ); }
+    return true;
+  }
+  // per sample: sets this.nL / this.nR (before master). bp = beat phase at this sample.
+  noiseTick(bp) {
+    const c = this.fast.noise ? this.cFast : this.coef, X = this.xStep;
+    this.nG += (this.tNG - this.nG) * c; this.nCs += (this.tCs - this.nCs) * c; this.nSn += (this.tSn - this.nSn) * c;
+    this.amD += (this.tAmD - this.amD) * c; this.amOff += (this.tAmOff - this.amOff) * c;
+    this.pan += (this.tPan - this.pan) * c; this.apD += (this.tApD - this.apD) * c;
+    let d = this.tAmPh - this.amPh; d -= Math.round(d); this.amPh += d * c; this.amPh -= Math.floor(this.amPh);   // shortest way round
+    d = this.tApPh - this.apPh; d -= Math.round(d); this.apPh += d * c; this.apPh -= Math.floor(this.apPh);
+    // colour switch: dip to 0 in 10 ms, swap (fresh filter state), back up in 10 ms
+    if (this.col !== this.tCol) { this.colF -= X; if (this.colF <= 0) { this.colF = 0; this.col = this.tCol; this.cs.fill(0); } }
+    else if (this.colF < 1) { this.colF += X; if (this.colF > 1) this.colF = 1; }
+    let r1 = this.rng1, r2 = this.rng2;
+    r1 ^= r1 << 13; r1 ^= r1 >>> 17; r1 ^= r1 << 5; r2 ^= r2 << 13; r2 ^= r2 >>> 17; r2 ^= r2 << 5;
+    this.rng1 = r1; this.rng2 = r2;
+    const k = COLOR_SCALE[this.col] * this.colF;
+    const a = this.colour(r1 / 2147483648, this.cs, 0, this.col) * k, b = this.colour(r2 / 2147483648, this.cs, 22, this.col) * k;
+    let xl = this.nCs * a + this.nSn * b, xr = this.nCs * a - this.nSn * b;      // width: equal-power M/S
+    const bq = this.bq, cH = this.cHP, cL = this.cLP; let y;                    // HP then LP, per channel (DF1)
+    y = cH[0] * xl + cH[1] * bq[0] + cH[2] * bq[1] - cH[3] * bq[2] - cH[4] * bq[3]; bq[1] = bq[0]; bq[0] = xl; bq[3] = bq[2]; bq[2] = y; xl = y;
+    y = cH[0] * xr + cH[1] * bq[4] + cH[2] * bq[5] - cH[3] * bq[6] - cH[4] * bq[7]; bq[5] = bq[4]; bq[4] = xr; bq[7] = bq[6]; bq[6] = y; xr = y;
+    y = cL[0] * xl + cL[1] * bq[8] + cL[2] * bq[9] - cL[3] * bq[10] - cL[4] * bq[11]; bq[9] = bq[8]; bq[8] = xl; bq[11] = bq[10]; bq[10] = y; xl = y;
+    y = cL[0] * xr + cL[1] * bq[12] + cL[2] * bq[13] - cL[3] * bq[14] - cL[4] * bq[15]; bq[13] = bq[12]; bq[12] = xr; bq[15] = bq[14]; bq[14] = y; xr = y;
+    // AM locked to the shared beat phase (0° = loudest when the carriers are in phase = brightest
+    // flicker). Stereo / ping-pong: the right ear lags by amOff cycles.
+    const phL = bp + this.amPh, phR = phL - this.amOff;
+    let mL, mR;
+    if (this.shX < 1) {
+      this.shX += X; const u = Math.min(1, this.shX);
+      mL = this.amShape(this.shPrev, phL) * (1 - u) + this.amShape(this.shCur, phL) * u;
+      mR = this.amShape(this.shPrev, phR) * (1 - u) + this.amShape(this.shCur, phR) * u;
+    } else { mL = this.amShape(this.shCur, phL); mR = this.amOff > 1e-6 ? this.amShape(this.shCur, phR) : mL; }
+    const D = this.amD * 0.5, gL = this.nG * (1 - D * (1 - mL)), gR = this.nG * (1 - D * (1 - mR));
+    // pan + autopan (equal power, centre = unity): position = pan − depth·cos(2π(autopan phase))
+    let pos = this.pan;
+    if (this.apD > 1e-6) {
+      let w;
+      if (this.apX < 1) { this.apX += X; const u = Math.min(1, this.apX);
+        w = Math.cos(TAU_ * (this.apPhase(this.apPrev, bp) + this.apPh)) * (1 - u) + Math.cos(TAU_ * (this.apPhase(this.apCur, bp) + this.apPh)) * u; }
+      else w = Math.cos(TAU_ * (this.apPhase(this.apCur, bp) + this.apPh));
+      pos -= this.apD * w;
+    } else this.apX = 1;
+    pos = pos < -1 ? -1 : pos > 1 ? 1 : pos;
+    const th = (pos + 1) * Math.PI / 4;
+    this.nL = gL * xl * Math.SQRT2 * Math.cos(th); this.nR = gR * xr * Math.SQRT2 * Math.sin(th);
+  }
+  makeBank() { return { A: 200, tA: 200, k: 0, x: 0, tx: 0, phL: new Float64Array(NH), phR: new Float64Array(NH) }; }
+  onMsg(m) {
+    if (m.type === 'params') this.stat = m.values;
+    else if (m.type === 'session') {
+      this.env = m.env; this.len = m.len; this.loop = m.loop;
+      this.envIds = Object.keys(m.env).filter(id => PDEFS[id] && m.env[id].length);
+    } else if (m.type === 'morph') {
+      // { id, to: {param: value}, dur }. Starts from what is sounding now (also mid-morph).
+      const from = {}, old = this.morph;
+      for (const k in m.to) from[k] = old && k in old.to ? morphValue(old, k, old.u) : this.stat && k in this.stat ? this.stat[k] : m.to[k];
+      this.morph = { from, to: Object.assign({}, m.to), u: 0, rate: 1 / (Math.max(0.001, m.dur) * sampleRate) };
+      this.morphId = m.id; this.morphU = 0;
+    } else if (m.type === 'morphDrop') {
+      // the user took over these params (fader moved): stop morphing them; null = cancel all
+      if (this.morph) {
+        if (!m.ids) this.morph = null;
+        else for (const k of m.ids) { delete this.morph.to[k]; delete this.morph.from[k]; }
+      }
+      if (!this.morph) this.morphU = 1;
+    } else if (m.type === 'transport') {
+      this.playing = m.playing; this.seq = m.seq;
+      if (typeof m.t === 'number') this.sessT = m.t;
+      if (m.playing && typeof m.t === 'number') {   // LFOs restart with the session (export = play from 0)
+        this.lfoT = m.t;
+        for (const l of this.lfoAll) { const st = this.lst.get(l.seed); if (st) st.ph = (st.f || lfoRateHz(l)) * m.t; }
+      }
+    } else if (m.type === 'lfos') {
+      registerLfoDefs(m.list || []);
+      this.lfoAll = (m.list || []).filter(l => PDEFS[l.target]);
+      // phase state per LFO (free / planet: integrated cycles); new LFOs start where a constant rate would be
+      for (const seed of [...this.lst.keys()]) if (!this.lfoAll.some(l => l.seed === seed)) this.lst.delete(seed);
+      for (const l of this.lfoAll) if (!this.lst.has(l.seed)) {
+        const f = l.mode === 'beat' ? 0 : lfoRateHz(l, this.stat ? this.stat[lfoParamIds(l.seed)[1]] : undefined);
+        this.lst.set(l.seed, { ph: f * this.lfoT, f, amt: 0 });
+      }
+      this.envIds = Object.keys(this.env).filter(id => PDEFS[id] && this.env[id].length);   // LFO param envelopes
+      this.lfos = this.lfoAll.filter(l => l.on && !PDEFS[l.target].visual);
+      const ids = this.lfoIds = new Set(this.lfos.map(l => l.target)), F = this.fast, has = id => ids.has(id);
+      F.beat = has('beat'); F.master = has('master'); F.rev = has('revMix');
+      F.A = has('beat') || has('base') || has('rise');
+      F.noise = ['noiseLvl', 'noiseWidth', 'noiseAM', 'noiseAMph', 'noiseAMst', 'noisePan', 'noiseAP', 'noiseAPph'].some(has);
+      F.filt = has('noiseHP') || has('noiseLP') || has('noiseQ');
+      for (let h = 0; h < NH; h++) F.g[h] = has('h' + (h + 1)) || has('tilt') ? 1 : 0;
+    }
+  }
+  resolve() {
+    const v = this.vals, s = this.stat;
+    for (const k in s) v[k] = s[k];
+    const mo = this.morph;
+    if (mo) for (const k in mo.to) v[k] = morphValue(mo, k, mo.u);
+    if (this.playing) for (const id of this.envIds) v[id] = evalEnv(PDEFS[id], this.env[id], this.sessT);
+    return v;
+  }
+  crossfadeTo(A, k) {
+    const cur = this.banks[this.active], nxt = this.banks[1 - this.active];
+    if (nxt.x < 1e-4) { nxt.A = nxt.tA = A; nxt.k = k; nxt.phL.fill(0); nxt.phR.fill(this.beatPhase); }
+    else { nxt.tA = A; nxt.k = k; }
+    cur.tx = 0; nxt.tx = 1;
+    this.active = 1 - this.active;
+  }
+  // LFOs for the sub-block [s0, s0 + m): rate and amount come from the resolved parameters (static,
+  // envelope, MIDI); free/planet phases are integrated, so a changing rate never makes the phase jump.
+  // Evaluated at the sub-block centre + 1 ms (the fast smoothing lag). lfoT is the block start; the beat
+  // counter/phase have already advanced to s0.
+  lfoStep(vb, s0, m, invSr) {
+    const aheadB = (m / 2) * invSr + 0.001, t = this.lfoT + s0 * invSr + aheadB, B = this.cyc + this.beatPhase + this.beat * aheadB;
+    const lv = this.lv, acc = this.lacc;
+    for (const k in vb) lv[k] = vb[k];
+    for (const k in acc) delete acc[k];
+    for (const l of this.lfoAll) {
+      const st = this.lst.get(l.seed), [aid, rid] = lfoParamIds(l.seed);
+      const amt = Number.isFinite(vb[aid]) ? vb[aid] : +l.amount || 0, f = l.mode === 'beat' ? 0 : lfoRateHz(l, vb[rid]);
+      st.f = f; st.amt = amt;
+      if (l.on && !PDEFS[l.target].visual) {
+        const cyc = l.mode === 'beat' ? lfoCycles(l, t, B) : st.ph + f * aheadB + (l.phase || 0) / 360;
+        acc[l.target] = (acc[l.target] || 0) + lfoShape(l, cyc, t, amt);
+      }
+      st.ph += f * m * invSr;
+    }
+    for (const id in acc) lv[id] = fromNorm(PDEFS[id], toNorm(PDEFS[id], vb[id]) + acc[id]);
+    return lv;
+  }
+  // [seed, cycles (without phase offset), rate Hz, amount %] per LFO, `back` seconds before the block end.
+  lfoReport(back) { const r = []; for (const [seed, st] of this.lst) r.push([seed, st.ph - st.f * back, st.f, st.amt]); return r; }
+  // Targets for the next m samples from resolved values v.
+  setTargets(v, m) {
+    const tu = computeTuning(v, this.tun);
+    if (this.regime === null) {
+      const b = this.banks[0];
+      b.A = b.tA = tu.A; b.k = tu.k; b.x = b.tx = 1;
+      this.beat = v.beat; this.regime = tu.regime;
+    } else if (tu.regime !== this.regime) { this.crossfadeTo(tu.A, tu.k); this.regime = tu.regime; }
+    else this.banks[this.active].tA = tu.A;
+    this.tBeat = v.beat; this.tMaster = masterGain(v.master); this.xfadeSec = Math.max(0.01, v.xfade);
+    for (let h = 0; h < NH; h++) this.tG[h] = harmonicGain(h + 1, v['h' + (h + 1)], v.tilt);
+    // noise (level is outside the harmonic normalisation; master still applies)
+    this.xStep = 1 / (0.01 * sampleRate);                                  // 10 ms switch crossfades
+    this.noiseOn = this.noiseBlock(v, m);
+    [this.tDry, this.tWet] = revGains(v.revMix);
+  }
+  // The audio for samples [s0, s0 + m).
+  renderRange(L, R, SL, SR_, s0, m) {
+    const c = this.coef, F = this.fast, cf = this.cFast, cB = F.beat ? cf : c, cM = F.master ? cf : c, cA = F.A ? cf : c, cR = F.rev ? cf : c;
+    const invSr = 1 / sampleRate, TAU = 2 * Math.PI, HALF_PI = Math.PI / 2, fg = F.g;
+    const g = this.g, tG = this.tG, banks = this.banks, fLo = this.fLo, fHi = this.fHi;
+    const step = invSr / this.xfadeSec, tBeat = this.tBeat, tMaster = this.tMaster, tDry = this.tDry, tWet = this.tWet, noiseOn = this.noiseOn;
+    let beat = this.beat, master = this.master, bp = this.beatPhase;
+    let cyc = this.cyc, dryG = this.dryG, wetG = this.wetG;
+    for (let i = s0; i < s0 + m; i++) {
+      beat += (tBeat - beat) * cB; master += (tMaster - master) * cM;
+      let gsum = 0;
+      for (let h = 0; h < NH; h++) { g[h] += (tG[h] - g[h]) * (fg[h] ? cf : c); gsum += g[h]; }
+      const norm = master / (gsum > 1 ? gsum : 1);
+      let sl = 0, sr = 0;
+      for (let bi = 0; bi < 2; bi++) {
+        const b = banks[bi];
+        if (b.x < b.tx) { b.x += step; if (b.x > b.tx) b.x = b.tx; }
+        else if (b.x > b.tx) { b.x -= step; if (b.x < b.tx) b.x = b.tx; }
+        if (b.x <= 0) continue;
+        b.A += (b.tA - b.A) * cA;
+        const w = Math.sin(b.x * HALF_PI);   // equal-power crossfade
+        const A = b.A, offL = -0.5 * b.k * beat, offR = offL + beat;
+        const phL = b.phL, phR = b.phR;
+        for (let h = 0; h < NH; h++) {
+          const f = (h + 1) * A;
+          let pl = phL[h] + (f + offL) * invSr; pl -= Math.floor(pl); phL[h] = pl;  // phases always run,
+          let pr = phR[h] + (f + offR) * invSr; pr -= Math.floor(pr); phR[h] = pr;  // also at volume 0
+          let gh = g[h] * w;
+          if (gh <= 1e-7) continue;
+          const fTop = f + offR;
+          if (fTop >= fLo) { if (fTop >= fHi) continue; gh *= (fHi - fTop) / (fHi - fLo); }
+          sl += gh * Math.sin(TAU * pl); sr += gh * Math.sin(TAU * pr);
+        }
+      }
+      bp += beat * invSr;
+      const wrap = Math.floor(bp); if (wrap) { bp -= wrap; cyc = (cyc + wrap) % CYC_WRAP; }
+      let oL = sl * norm, oR = sr * norm;
+      if (noiseOn) { this.cyc = cyc; this.noiseTick(bp); oL += master * this.nL; oR += master * this.nR; }
+      // dry to output 0, wet send to output 1 (the knee comes after the reverb, in BinauralOut)
+      dryG += (tDry - dryG) * cR; wetG += (tWet - wetG) * cR;
+      L[i] = oL * dryG;
+      if (R) R[i] = oR * dryG;
+      if (SL) { SL[i] = oL * wetG; if (SR_) SR_[i] = oR * wetG; }
+    }
+    this.dryG = dryG; this.wetG = wetG;
+    this.beat = beat; this.master = master; this.beatPhase = bp;
+    this.cyc = cyc;
+  }
+  process(inputs, outputs) {
+    const out = outputs[0], L = out[0], R = out[1], n = L.length;
+    const snd = outputs[1], SL = snd && snd[0], SR_ = snd && snd[1];   // reverb send (optional)
+    if (!this.stat) { L.fill(0); if (R) R.fill(0); if (SL) SL.fill(0); if (SR_) SR_.fill(0); return true; }
+
+    // ---- control rate: static + morph + envelopes once per block; LFOs per 32-sample sub-block,
+    // evaluated at the sub-block centre + 1 ms (the fast smoothing lag), so they stay on time.
+    const vb = this.resolve(), lfo = this.lfoAll.length > 0, SUB = lfo ? 32 : n, invSr = 1 / sampleRate;
+    for (let s0 = 0; s0 < n; s0 += SUB) {
+      const m = Math.min(SUB, n - s0);
+      const v = lfo ? this.lfoStep(vb, s0, m, invSr) : vb;
+      this.setTargets(v, m);
+      this.renderRange(L, R, SL, SR_, s0, m);
+    }
+    this.lfoT += n * invSr;
+    if (this.morph) { this.morph.u += n * this.morph.rate; if (this.morph.u >= 1) this.morph = null; this.morphU = this.morph ? this.morph.u : 1; }
+
+    // ---- session clock
+    if (this.playing) {
+      this.sessT += n * invSr;
+      if (this.sessT >= this.len) {
+        if (this.loop && this.len > 0) this.sessT %= this.len;
+        else {
+          // end: hold the final envelope values as the new static values (no jump back)
+          for (const id of this.envIds) this.stat[id] = evalEnv(PDEFS[id], this.env[id], this.len);
+          this.sessT = this.len; this.playing = false;
+        }
+      }
+    }
+    // Every 4 blocks: state at the END of this block, in context time.
+    if (++this.blocks % 4 === 0)
+      this.port.postMessage({ t: currentTime + n * invSr, phase: this.beatPhase, beat: this.beat, sessT: this.sessT, playing: this.playing, seq: this.seq, mid: this.morphId, mu: this.morphU, lfoT: this.lfoT, cyc: this.cyc, lfo: this.lst.size ? this.lfoReport(0) : null });
+    return true;
+  }
+}
+registerProcessor('binaural-bank', BinauralBank);
+// Output stage: dry (input 0) + reverb return (input 1) → safety knee → speakers. Export does the same.
+class BinauralOut extends AudioWorkletProcessor {
+  process(inputs, outputs) {
+    const d = inputs[0] || [], w = inputs[1] || [], o = outputs[0];
+    for (let ch = 0; ch < o.length; ch++) {
+      const oc = o[ch], dc = d[ch] || d[0], wc = w[ch] || w[0];
+      for (let i = 0; i < oc.length; i++) oc[i] = outKnee((dc ? dc[i] : 0) + (wc ? wc[i] : 0));
+    }
+    return true;
+  }
+}
+registerProcessor('binaural-out', BinauralOut);
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const coreSrc = $('core-src').textContent, wkSrc = $('worklet-src').textContent;
+const { NH, PDEFS, clampP, toNorm, fromNorm, evalEnv, faderGain, harmonicGain, computeTuning, morphValue, NOISE_COLORS, NOISE_SHAPES, NOISE_AM_MODES, NOISE_AP_RATES, outKnee,
+  LFO_WAVES, LFO_SYNC, LFO_MIN_HZ, LFO_MAX_HZ, PLANETS, PLANET_BAND, planetHz, planetOct, planetTone, lfoRateHz, lfoValue, lfoShape, lfoCycles, lfoParamIds, registerLfoDefs } =
+  new Function(coreSrc + '\nreturn { NH, PDEFS, clampP, toNorm, fromNorm, evalEnv, faderGain, harmonicGain, computeTuning, morphValue, NOISE_COLORS, NOISE_SHAPES, NOISE_AM_MODES, NOISE_AP_RATES, outKnee, LFO_WAVES, LFO_SYNC, LFO_MIN_HZ, LFO_MAX_HZ, PLANETS, PLANET_BAND, planetHz, planetOct, planetTone, lfoRateHz, lfoValue, lfoShape, lfoCycles, lfoParamIds, registerLfoDefs };')();
+const VIEW = { t0: 0, t1: 600 };          // visible part of the timeline (zoom)
+
+const FLICKER_MAX = 30, F_AUDIBLE_MAX = 20000, SAVE_KEY = 'binaural-visual-v6';
+const fmt = (x, d = 2) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
+const minus = s => String(s).replace('-', '−');
+const pad2 = n => String(n).padStart(2, '0');
+function fmtTime(s, tenths) {
+  if (tenths) { const tt = Math.floor(s * 10 + 1e-6); return pad2(Math.floor(tt / 600)) + ':' + ((tt % 600) / 10).toFixed(1).padStart(4, '0'); }
+  const ss = Math.round(s); return pad2(Math.floor(ss / 60)) + ':' + pad2(ss % 60);
+}
+function fmtVal(id, v) {
+  const d = PDEFS[id], u = d.unit;
+  if (d.pan) { const r = Math.round(v); return r === 0 ? 'C' : (r < 0 ? 'L ' : 'R ') + Math.abs(r); }
+  if (d.fader || d.db) { const g = faderGain(v); return g > 0 ? minus(fmt(20 * Math.log10(g), 1)) + ' dB' : 'off'; }
+  return minus(fmt(v, d.dec)) + (u === '%' ? ' %' : u === '°' ? '°' : u ? ' ' + u : '');
+}
+function setStatus(msg, isErr = false) { const el = $('status'); el.textContent = msg; el.classList.toggle('err', isErr); }
+
+// ================= State =================
+function defaultValues() {
+  const v = { beat: 10, base: 200, rise: 1, xfade: 1, master: 55, tilt: 6, intensity: 100, phaseOff: 0, morph: 2,
+    noiseLvl: 0, noiseWidth: 100, noiseHP: 20, noiseLP: 20000, noiseQ: 0.71, noiseAM: 0, noiseAMph: 0,
+    noiseAMst: 90, noisePan: 0, noiseAP: 0, noiseAPph: 0, revMix: 0 };
+  for (let h = 1; h <= NH; h++) v['h' + h] = h === 1 ? 100 : 0;
+  return v;
+}
+const DEFAULT_COLOR = [124, 140, 248];
+const S = { v: defaultValues(), hyper: false, curve: 'rise', thr: 20, style: 'sin', avOff: 0, color: DEFAULT_COLOR.slice(), noiseColor: 'white', noiseShape: 'sin', noiseAMmode: 'mono', noiseAPrate: '1',
+  beatUnit: 'hz',
+  rev: { kind: 'hall', size: 55, decay: 2.2, damp: 35, pre: 20, cross: false, tail: true, fileName: '' } };
+// env: { paramId: [[t, value], ...] }, color: [[t, [r,g,b]], ...], lanes: ids shown (incl. 'color')
+const SESS = { len: 600, loop: false, stretch: true, env: {}, color: [], lanes: [], pos: 0, playing: false, seq: 0, lfos: [] };
+const COLORS = [
+  ['Indigo', [124,140,248]], ['Red', [255,80,80]], ['Green', [80,255,130]],
+  ['Cyan', [80,220,255]], ['White', [235,235,235]], ['Magenta', [255,100,220]],
+  ['Amber', [255,180,60]],
+];
+let ctx = null, engine = null;
+const reports = [];                        // from the engine: { t, phase, beat, sessT, playing, seq }
+const mainTun = { lastCenter: null, lastOct: -1 };
+
+const automated = id => id === 'color' ? SESS.color.length > 0 : !!(SESS.env[id] && SESS.env[id].length);
+function staticValues() { return Object.assign({}, S.v, { hyper: S.hyper, curve: S.curve, thr: S.thr, noiseColor: S.noiseColor, noiseShape: S.noiseShape, noiseAMmode: S.noiseAMmode, noiseAPrate: S.noiseAPrate }); }
+// What is sounding / showing right now (envelopes applied while the session plays).
+function currentValues() {
+  const v = staticValues();
+  if (MORPH) for (const id in MORPH.to) v[id] = morphValue(MORPH, id, MORPH.u);
+  if (SESS.playing) for (const id in SESS.env) if (SESS.env[id].length) v[id] = evalEnv(PDEFS[id], SESS.env[id], SESS.pos);
+  return v;
+}
+
+// ================= Colour (OKLab interpolation: smooth, perceptually even) =================
+const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const l2s = c => { c = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; return Math.round(Math.min(1, Math.max(0, c)) * 255); };
+function rgb2lab(rgb) {
+  const r = s2l(rgb[0]), g = s2l(rgb[1]), b = s2l(rgb[2]);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+}
+function lab2rgb(lab) {
+  const [L, a, b] = lab;
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+  return [l2s(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), l2s(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), l2s(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)];
+}
+function evalColor(t) {
+  const p = SESS.color, n = p.length;
+  if (!n) return S.color;
+  if (t <= p[0][0]) return p[0][1];
+  if (t >= p[n - 1][0]) return p[n - 1][1];
+  let i = 1; while (p[i][0] < t) i++;
+  const u = p[i][0] > p[i - 1][0] ? (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0]) : 1;
+  const a = rgb2lab(p[i - 1][1]), b = rgb2lab(p[i][1]);
+  return lab2rgb([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
+}
+const rgb2hex = c => '#' + c.map(x => x.toString(16).padStart(2, '0')).join('');
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const validRgb = c => Array.isArray(c) && c.length === 3 && c.every(x => Number.isFinite(x) && x >= 0 && x <= 255) ? c.map(Math.round) : null;
+
+// ================= Controls =================
+const ctl = {};                            // id → { ranges, nums, vals }
+const reg = id => ctl[id] || (ctl[id] = { ranges: [], nums: [], vals: [] });
+function bindRange(el, id) {
+  el.min = 0; el.max = 1000; el.step = 1;
+  reg(id).ranges.push(el);
+  el.addEventListener('input', () => setParam(id, fromNorm(PDEFS[id], el.value / 1000), el));
+}
+function showParam(id, v, skipEl) {
+  const c = ctl[id]; if (!c) return;
+  const n = Math.round(toNorm(PDEFS[id], v) * 1000);
+  for (const r of c.ranges) if (r !== skipEl && +r.value !== n) r.value = n;
+  for (const x of c.nums) if (x !== document.activeElement) x.value = fmt(v, PDEFS[id].dec);
+  const txt = fmtVal(id, v);
+  for (const x of c.vals) if (x.textContent !== txt) x.textContent = txt;
+  if (id === 'beat') { const b = $('beatBpm'); if (b !== document.activeElement) b.value = +(v * 60).toFixed(2); }
+  const ls = PDEFS[id].lfoSeed;
+  if (ls && id.endsWith('_rate')) { const l = SESS.lfos.find(x => x.seed === ls), P = lfoPanels.get(ls); if (l && P) { const t = lfoInfo(l, v); if (P.info.textContent !== t) P.info.textContent = t; } }
+}
+function setParam(id, v, srcEl) {
+  dropMorph(id);
+  if (lastSlot >= 0 && (id === 'tilt' || PDEFS[id].fader)) { lastSlot = -1; showSlots(); }
+  S.v[id] = clampP(PDEFS[id], v);
+  showParam(id, S.v[id], srcEl);
+  onStaticChange();
+}
+function onStaticChange() {
+  pushParams();
+  updateReadout(currentValues());
+  for (const id in LANES) if (!automated(id)) drawLane(LANES[id]);   // empty lanes show the static value
+  scheduleSave();
+}
+
+document.querySelectorAll('input[type=range][data-p]').forEach(el => bindRange(el, el.dataset.p));
+document.querySelectorAll('[data-pv]').forEach(el => reg(el.dataset.pv).vals.push(el));
+document.querySelectorAll('input[data-pn]').forEach(el => {
+  const id = el.dataset.pn; reg(id).nums.push(el);
+  el.addEventListener('input', () => { const v = parseFloat(el.value); if (isFinite(v)) setParam(id, v); });
+  el.addEventListener('change', () => { el.value = fmt(S.v[id], PDEFS[id].dec); });
+});
+
+// Faders
+const faders = [];
+const mixerEl = $('mixer'), tbody = $('freqTable').querySelector('tbody');
+for (let h = 1; h <= NH; h++) {
+  const wrap = document.createElement('div');
+  wrap.className = 'fader';
+  wrap.innerHTML = `<span class="fv"></span><input type="range" aria-label="Harmonic ${h} level"><span class="fl">H${h}</span>`;
+  const r = wrap.querySelector('input');
+  bindRange(r, 'h' + h);
+  r.addEventListener('dblclick', () => setParam('h' + h, h === 1 ? 100 : 0));
+  mixerEl.appendChild(wrap);
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>H${h}</td><td></td><td></td><td></td><td></td>`;
+  tbody.appendChild(tr);
+  faders.push({ wrap, fv: wrap.querySelector('.fv'), tr });
+}
+const MIXES = {
+  fund: h => (h === 1 ? 100 : 0),
+  full: () => 100,
+  odd:  h => (h % 2 ? 100 : 0),
+  low8: h => (h <= 8 ? 100 : 0),
+};
+document.querySelectorAll('.preset[data-mix]').forEach(b => b.onclick = () => {
+  const fn = MIXES[b.dataset.mix], to = {};
+  for (let h = 1; h <= NH; h++) to['h' + h] = fn(h);
+  lastSlot = -1; showSlots();
+  applyMix(to);
+});
+
+// ================= Mixer preset slots + morph =================
+const NSLOTS = 8, MIX_IDS = ['tilt', ...Array.from({ length: NH }, (_, i) => 'h' + (i + 1))];
+const slotName = i => 'Preset ' + (i + 1);
+const emptySlots = () => Array.from({ length: NSLOTS }, (_, i) => ({ name: slotName(i), v: null }));
+let PRESETS = emptySlots(), lastSlot = -1;
+// UI side of a running morph: { id, from, to, dur, u }. The engine runs the real one on the audio
+// clock and reports { mid, mu }; the faders follow those reports.
+let MORPH = null, morphSeq = 0;
+const shownValue = id => MORPH && id in MORPH.to ? morphValue(MORPH, id, MORPH.u) : S.v[id];
+
+// Set static targets; glide there if audio runs and morph time > 0, else jump.
+function applyMix(target) {
+  const dur = S.v.morph;
+  if (engine && ctx && ctx.state === 'running' && dur > 0) {
+    const to = Object.assign({}, MORPH ? MORPH.to : {}, target), from = {};   // keep params still gliding
+    for (const id in to) from[id] = shownValue(id);
+    const id = ++morphSeq;
+    engine.post({ type: 'morph', id, to, dur });   // before pushParams: the engine starts from the old values
+    MORPH = { id, from, to, dur, u: 0 };
+  } else cancelMorph();
+  for (const id in target) { S.v[id] = clampP(PDEFS[id], target[id]); if (!MORPH) showParam(id, S.v[id]); }
+  onStaticChange();
+}
+function dropMorph(id) {
+  if (!MORPH || !(id in MORPH.to)) return;
+  delete MORPH.to[id]; delete MORPH.from[id];
+  if (engine) engine.post({ type: 'morphDrop', ids: [id] });
+  if (!Object.keys(MORPH.to).length) MORPH = null;
+}
+function cancelMorph() {
+  if (engine) engine.post({ type: 'morphDrop', ids: null });
+  if (!MORPH) return;
+  const ids = Object.keys(MORPH.to); MORPH = null;
+  for (const id of ids) showParam(id, S.v[id]);
+}
+// Per frame: progress from the engine report that matches the displayed moment.
+function updateMorph(st) {
+  if (st && st.r.mid === MORPH.id)
+    MORPH.u = st.r.mu >= 1 ? 1 : Math.min(1, st.r.mu + Math.max(0, st.c - st.r.t) / MORPH.dur);
+  const envWins = id => SESS.playing && automated(id);
+  if (MORPH.u >= 1) {
+    const ids = Object.keys(MORPH.to); MORPH = null;
+    for (const id of ids) if (!envWins(id)) showParam(id, S.v[id]);
+    updateReadout(currentValues());
+    return;
+  }
+  for (const id in MORPH.to) if (!envWins(id)) showParam(id, morphValue(MORPH, id, MORPH.u));
+}
+
+function storeSlot(i) {
+  const P = PRESETS[i];
+  if (P.v && !confirm(`Overwrite “${P.name}” with the current mix?`)) return;
+  P.v = {};
+  for (const id of MIX_IDS) P.v[id] = Math.round(shownValue(id) * 1000) / 1000;
+  lastSlot = i; showSlots(); scheduleSave();
+}
+function recallSlot(i) {
+  const P = PRESETS[i]; if (!P || !P.v) return;
+  const to = {};
+  for (const id of MIX_IDS) to[id] = id in P.v ? P.v[id] : id === 'tilt' ? S.v.tilt : 0;   // older slots: missing H → 0
+  lastSlot = i; showSlots();
+  applyMix(to);
+}
+function renameSlot(i) {
+  const el = slotEls[i], btn = el.querySelector('.slot-name');
+  const inp = document.createElement('input');
+  inp.className = 'slot-edit'; inp.maxLength = 24; inp.value = PRESETS[i].name;
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    if (ok) PRESETS[i].name = inp.value.trim().slice(0, 24) || slotName(i);
+    inp.replaceWith(btn); showSlots(); if (ok) scheduleSave();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') { e.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+  btn.replaceWith(inp); inp.focus(); inp.select();
+}
+const slotEls = [];
+for (let i = 0; i < NSLOTS; i++) {
+  const el = document.createElement('div');
+  el.className = 'slot';
+  el.innerHTML = '<button class="slot-name"></button><div class="slot-tools"><button class="ghost" data-act="store">Store</button><button class="ghost" data-act="rename" title="Rename">✎</button></div>';
+  el.querySelector('.slot-name').onclick = () => recallSlot(i);
+  el.querySelector('[data-act=store]').onclick = () => storeSlot(i);
+  el.querySelector('[data-act=rename]').onclick = () => renameSlot(i);
+  $('slots').appendChild(el); slotEls.push(el);
+}
+function showSlots() {
+  PRESETS.forEach((P, i) => {
+    const el = slotEls[i], btn = el.querySelector('.slot-name');
+    el.classList.toggle('filled', !!P.v); el.classList.toggle('active', i === lastSlot);
+    if (btn) {
+      btn.textContent = P.name;
+      btn.title = P.v ? `Recall “${P.name}”` : 'Empty: press Store to save the current harmonic mix here';
+    }
+  });
+}
+document.querySelectorAll('.preset[data-b]').forEach(b => b.onclick = () => {
+  S.v.beat = parseFloat(b.dataset.b); S.v.base = parseFloat(b.dataset.c);
+  showParam('beat', S.v.beat); showParam('base', S.v.base);
+  onStaticChange();
+});
+
+// Toggles & settings
+function showHyper() {
+  $('hhBtn').classList.toggle('on', S.hyper);
+  $('hhBtn').textContent = S.hyper ? 'ON' : 'OFF';
+  $('freeRow').style.display = S.hyper ? 'none' : '';
+  $('hhRows').style.display = S.hyper ? '' : 'none';
+  $('curve').value = S.curve;
+  $('riseRow').style.display = S.curve === 'rise' ? '' : 'none';
+}
+$('hhBtn').onclick = () => { S.hyper = !S.hyper; showHyper(); onStaticChange(); };
+$('curve').addEventListener('change', e => { S.curve = e.target.value; showHyper(); onStaticChange(); });
+$('thr').addEventListener('input', () => { const v = parseFloat($('thr').value); if (isFinite(v) && v >= 1) { S.thr = Math.min(200, v); onStaticChange(); } });
+$('style').addEventListener('change', e => { S.style = e.target.value; scheduleSave(); });
+// noise switches: S key ↔ select id; allowed values from the shared core
+const NOISE_SWITCHES = { noiseColor: NOISE_COLORS, noiseShape: NOISE_SHAPES, noiseAMmode: NOISE_AM_MODES, noiseAPrate: NOISE_AP_RATES };
+function showNoiseSwitches() {
+  for (const k in NOISE_SWITCHES) $(k).value = S[k];
+  $('noiseAMstRow').style.opacity = S.noiseAMmode === 'stereo' ? '' : '0.45';
+  showAutopanHz(currentValues());
+}
+function showAutopanHz(cur) {
+  const r = S.noiseAPrate, f = cur.beat * (r.includes('/') ? 1 / +r.split('/')[1] : +r);
+  const txt = `= ${fmt(f, f < 1 ? 3 : 2)} Hz` + (f > 0 ? ` (one sweep every ${fmt(1 / f, 1 / f < 10 ? 2 : 1)} s)` : '');
+  if ($('noiseAPhz').textContent !== txt) $('noiseAPhz').textContent = txt;
+}
+for (const k in NOISE_SWITCHES) $(k).addEventListener('change', e => { S[k] = e.target.value; showNoiseSwitches(); onStaticChange(); });
+$('avOff').addEventListener('input', () => { S.avOff = +$('avOff').value; showAvOff(); scheduleSave(); });
+const showAvOff = () => { $('avOffVal').textContent = minus((S.avOff > 0 ? '+' : '') + S.avOff) + ' ms'; };
+
+// Colour
+const colorsEl = $('colors'), swatchEls = [];
+COLORS.forEach(([name, rgb]) => {
+  const d = document.createElement('div');
+  d.className = 'swatch'; d.style.background = rgb2hex(rgb); d.title = name;
+  d.onclick = () => setColor(rgb.slice());
+  colorsEl.insertBefore(d, $('colorPick'));
+  swatchEls.push([d, rgb]);
+});
+$('colorPick').addEventListener('input', e => setColor(hex2rgb(e.target.value)));
+function setColor(rgb) { S.color = rgb; showColor(rgb); if (LANES.color && !automated('color')) drawLane(LANES.color); scheduleSave(); }
+function showColor(rgb) {
+  const hex = rgb2hex(rgb);
+  for (const [d, c] of swatchEls) d.classList.toggle('active', rgb2hex(c) === hex);
+  if (document.activeElement !== $('colorPick') && $('colorPick').value !== hex) $('colorPick').value = hex;
+}
+
+// ================= Readout =================
+function updateReadout(cur) {
+  showAutopanHz(cur);
+  const t = computeTuning(cur, mainTun);
+  const offL = -0.5 * t.k * cur.beat, offR = offL + cur.beat;
+  let audible = 0;
+  for (let h = 1; h <= NH; h++) {
+    const l = h * t.A + offL, r = h * t.A + offR, muted = r >= F_AUDIBLE_MAX;
+    if (!muted) audible = h;
+    const gain = harmonicGain(h, cur['h' + h], cur.tilt);
+    const db = gain > 0 ? minus(Math.round(20 * Math.log10(gain))) : 'off';
+    const F = faders[h - 1];
+    if (F.fv.textContent !== db) F.fv.textContent = db;
+    F.wrap.title = `H${h}: L ${fmt(l)} Hz · R ${fmt(r)} Hz · level ${db}${gain > 0 ? ' dB' : ''}` + (muted ? ' (above 20 kHz, silent)' : '');
+    F.wrap.classList.toggle('muted', muted);
+    const cells = F.tr.cells;
+    cells[1].textContent = fmt(l) + ' Hz'; cells[2].textContent = fmt(r) + ' Hz';
+    cells[3].textContent = gain > 0 ? db + ' dB' : 'off';
+    cells[4].textContent = muted ? 'silent (> 20 kHz)' : '';
+  }
+  let txt;
+  if (cur.hyper) {
+    txt = `HyperHarmonic: centre <b>${fmt(t.A)} Hz</b> → fundamental L <b>${fmt(t.A + offL)}</b> · R <b>${fmt(t.A + offR)} Hz</b> · beat ${fmt(cur.beat)} Hz (${fmt(cur.beat * 60, 1)} BPM)`;
+    if (cur.beat > 0) txt += ` · centre = ${fmt(t.A / cur.beat)} × beat`;
+    if (cur.curve === 'octave' && !(cur.beat > 0)) txt += '<br>Beat = 0 Hz: no octave to calculate, the centre frequency stays at its last value.';
+  } else {
+    txt = `Free: fundamental L <b>${fmt(t.A + offL)}</b> · R <b>${fmt(t.A + offR)} Hz</b> · beat ${fmt(cur.beat)} Hz (${fmt(cur.beat * 60, 1)} BPM)`;
+  }
+  txt += `<br>Harmonics below 20 kHz: H1–H${audible}` + (audible < NH ? ` (H${audible + 1}–H${NH} silent)` : ' (all)')
+    + ` · roll-off ${fmt(cur.tilt, 1)} dB/oct: H${NH} max ${minus(Math.round(20 * Math.log10(harmonicGain(NH, 100, cur.tilt))))} dB`;
+  $('readout').innerHTML = txt;
+  const thr = S.thr, rs = cur.rise;
+  $('curveNote').innerHTML = !cur.hyper ? 'Free tuning: set the left fundamental; the right one sits the beat frequency above it. Every harmonic pair beats at the beat frequency.'
+    : cur.curve === 'rise'
+      ? `Continuous rise: the left fundamental starts at the audibility threshold at 0&nbsp;Hz and rises by <i>Rise × beat</i> (at Rise ${fmt(rs, 1)}: beat 2&nbsp;Hz → ${fmt(thr + 2 * rs)} / ${fmt(thr + 2 * rs + 2)}&nbsp;Hz, beat 40&nbsp;Hz → ${fmt(thr + 40 * rs)} / ${fmt(thr + 40 * rs + 40)}&nbsp;Hz). No jumps: sliding the beat is smooth.`
+      : 'Octave steps: the beat is doubled until the left oscillator is above the audibility threshold. When the octave changes, old and new tuning crossfade.';
+}
+
+// ================= Reverb (stereo IR) =================
+// Live: engine send → DelayNode (pre-delay) → ConvolverNode → output stage (knee). Export: the same
+// nodes in OfflineAudioContexts over send history (exact by linearity), see makeChunkConvolver.
+const REV_PRESETS = { room: { size: 25, decay: 0.7, damp: 50 }, hall: { size: 55, decay: 2.2, damp: 35 }, cathedral: { size: 85, decay: 6, damp: 25 } };
+const REV_KINDS = ['room', 'hall', 'cathedral', 'custom', 'file'];
+const REV = { fileBytes: null, fileName: '', delay: null, bus: null, conv: null, gain: null, token: 0, cache: new Map(), info: '', timer: 0 };
+const revDecayToPos = d => Math.round(Math.log(d / 0.2) / Math.log(50) * 1000), revPosToDecay = p => 0.2 * Math.pow(50, p / 1000);
+
+// Synthetic IR: per channel decorrelated noise (seeded), exponential decay to −60 dB at RT60, onset
+// build-up and sparse early reflections from Size, high frequencies dying faster with Damping.
+// 2 channels [L, R], or 4 [LL, LR, RL, RR] for crossfeed (the cross paths 6 dB lower).
+function synthIR(sr, r) {
+  const len = Math.ceil(sr * Math.min(12, r.decay * 1.05 + 0.03 + r.size / 100 * 0.08)), nch = r.cross ? 4 : 2;
+  const buf = new AudioBuffer({ length: len, numberOfChannels: nch, sampleRate: sr });
+  const k = Math.log(1000) / r.decay, tau = 0.002 + r.size / 100 * 0.04;
+  const fEnd = Math.max(150, 16000 * Math.pow(10, -2 * r.damp / 100));
+  for (let ch = 0; ch < nch; ch++) {
+    const x = buf.getChannelData(ch), cross = nch === 4 && (ch === 1 || ch === 2);
+    let seed = (0x9E3779B1 ^ (ch + 1) * 0x85EBCA77) | 0;
+    const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return seed / 2147483648; };
+    let y = 0, a = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      if ((i & 63) === 0) { const fc = Math.min(0.45 * sr, 16000 * Math.pow(fEnd / 16000, Math.min(1, t / r.decay))); a = 1 - Math.exp(-2 * Math.PI * fc / sr); }
+      y += a * (rnd() - y);
+      x[i] = y * Math.exp(-k * t) * (1 - Math.exp(-t / tau)) * (cross ? 0.5 : 1);
+    }
+    if (!cross) for (let e = 0; e < 8; e++) {          // early reflections
+      const t = 0.004 + (rnd() * 0.5 + 0.5) * (0.01 + r.size / 100 * 0.07), i = Math.round(t * sr);
+      if (i < len) x[i] += (rnd() < 0 ? -1 : 1) * (0.35 + 0.3 * Math.abs(rnd())) * Math.exp(-k * t);
+    }
+  }
+  return buf;
+}
+// IR files: 4 channels = true stereo; without crossfeed only LL and RR are used. Max 15 s.
+function pickChannels(b, cross) {
+  const nc = b.numberOfChannels, len = Math.min(b.length, Math.round(15 * b.sampleRate));
+  const use = nc === 4 ? (cross ? [0, 1, 2, 3] : [0, 3]) : nc <= 2 ? [...Array(nc).keys()] : [0, 1];
+  const o = new AudioBuffer({ length: len, numberOfChannels: use.length, sampleRate: b.sampleRate });
+  use.forEach((c, i) => o.getChannelData(i).set(b.getChannelData(c).subarray(0, len)));
+  return o;
+}
+// The IR for a sample rate, from the current settings (cached). null = no IR available.
+async function buildIR(sr) {
+  const r = S.rev, key = r.kind === 'file' ? `f|${sr}|${REV.fileName}|${r.cross}` : `s|${sr}|${r.size}|${r.decay}|${r.damp}|${r.cross}`;
+  if (REV.cache.has(key)) return REV.cache.get(key);
+  let b = null;
+  if (r.kind !== 'file') b = synthIR(sr, r);
+  else if (REV.fileBytes) {
+    try { b = pickChannels(await new OfflineAudioContext(1, 1, sr).decodeAudioData(REV.fileBytes.slice(0)), r.cross); }
+    catch (e) { console.warn('IR decode failed', e); b = null; }
+  }
+  if (REV.cache.size > 8) REV.cache.clear();
+  REV.cache.set(key, b);
+  return b;
+}
+const revActive = () => S.v.revMix > 0 || !!(SESS.env.revMix && SESS.env.revMix.some(p => p[1] > 0));
+function revSetupLive() {
+  REV.delay = ctx.createDelay(1);
+  engine.sendOut[0].connect(REV.delay, engine.sendOut[1]);
+  REV.bus = ctx.createGain();
+  REV.bus.connect(engine.wetIn[0], 0, engine.wetIn[1]);
+  revApplyPre(); revApplyLive();
+}
+function revApplyPre() {
+  if (!REV.delay) return;
+  REV.delay.delayTime.setValueAtTime(Math.round(S.rev.pre / 1000 * ctx.sampleRate) / ctx.sampleRate, ctx.currentTime);
+}
+// Swap in a fresh convolver with a 50 ms crossfade (no click, no buffer reassignment).
+async function revApplyLive() {
+  if (!ctx || !REV.delay) { revShowInfo(); return; }
+  const tok = ++REV.token, ir = await buildIR(ctx.sampleRate);
+  if (tok !== REV.token) return;
+  const now = ctx.currentTime, old = { conv: REV.conv, gain: REV.gain };
+  REV.conv = REV.gain = null;
+  if (ir) {
+    const conv = ctx.createConvolver(); conv.normalize = true; conv.buffer = ir;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + 0.05);
+    REV.delay.connect(conv); conv.connect(g); g.connect(REV.bus);
+    REV.conv = conv; REV.gain = g;
+  }
+  if (old.gain) {
+    old.gain.gain.cancelScheduledValues(now); old.gain.gain.setValueAtTime(old.gain.gain.value, now); old.gain.gain.linearRampToValueAtTime(0, now + 0.05);
+    setTimeout(() => { try { REV.delay.disconnect(old.conv); old.conv.disconnect(); old.gain.disconnect(); } catch (e) {} }, 150);
+  }
+  revShowInfo(ir);
+}
+function revSchedule() { clearTimeout(REV.timer); REV.timer = setTimeout(revApplyLive, 200); }
+async function revShowInfo(ir) {
+  if (ir === undefined) ir = await buildIR(ctx ? ctx.sampleRate : 48000);
+  const r = S.rev;
+  let t;
+  if (r.kind === 'file') t = !REV.fileBytes ? (r.fileName ? `IR file “${r.fileName}” is not available in this browser: load it again.` : 'No IR file loaded yet: click “Load IR file…”.')
+    : !ir ? `Could not decode “${REV.fileName}”.` : `“${REV.fileName}” · ${ir.numberOfChannels} ch${ir.numberOfChannels === 4 ? ' (true stereo)' : ''} · ${fmt(ir.length / ir.sampleRate, 2)} s`;
+  else t = `Synthetic IR · ${ir.numberOfChannels === 4 ? 'true stereo (4 ch)' : 'stereo, L→L and R→R'} · ${fmt(ir.length / ir.sampleRate, 2)} s`;
+  $('revInfo').textContent = t;
+  $('revInfo').classList.toggle('warnline', r.kind === 'file' && (!REV.fileBytes || !ir));
+}
+function showRev() {
+  const r = S.rev;
+  $('revKind').value = r.kind;
+  $('revSize').value = r.size; $('revSizeV').textContent = fmt(r.size, 0);
+  $('revDecay').value = revDecayToPos(r.decay); $('revDecayV').textContent = fmt(r.decay, 2) + ' s';
+  $('revDamp').value = r.damp; $('revDampV').textContent = fmt(r.damp, 0) + ' %';
+  $('revPre').value = r.pre; $('revPreV').textContent = fmt(r.pre, 0) + ' ms';
+  $('revCross').checked = r.cross; $('revTail').checked = r.tail;
+  $('revCrossWarn').hidden = !r.cross;
+  document.querySelectorAll('.rev-synth').forEach(el => el.classList.toggle('dim', r.kind === 'file'));
+}
+// IR file kept in IndexedDB (too big for localStorage); embedded in saved session files.
+function idb(mode, fn) {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('binaural-visual', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('files');
+    rq.onerror = () => rej(rq.error);
+    rq.onsuccess = () => {
+      const db = rq.result, tx = db.transaction('files', mode), r = fn(tx.objectStore('files'));
+      tx.oncomplete = () => { db.close(); res(r && r.result); }; tx.onerror = () => { db.close(); rej(tx.error); };
+    };
+  });
+}
+const idbPut = (k, v) => idb('readwrite', st => st.put(v, k)), idbGet = k => idb('readonly', st => st.get(k));
+const bytesToB64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const b64ToBytes = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+function revSetFile(bytes, name, persist = true) {
+  REV.fileBytes = bytes; REV.fileName = name; S.rev.fileName = name; REV.cache.clear();
+  if (persist) idbPut('ir', { name, bytes }).catch(e => console.warn('IR not stored in this browser:', e));
+}
+// After loading a session / autosave: find the IR file bytes (embedded → IndexedDB).
+async function revRestore(embedded) {
+  if (embedded) revSetFile(embedded, S.rev.fileName);
+  else if (S.rev.kind === 'file' && S.rev.fileName && REV.fileName !== S.rev.fileName) {
+    try { const f = await idbGet('ir'); if (f && f.name === S.rev.fileName) revSetFile(f.bytes, f.name, false); } catch (e) {}
+  }
+  showRev(); revApplyLive();
+}
+function revChanged(live = true) { showRev(); if (live) revSchedule(); scheduleSave(); }
+$('revKind').addEventListener('change', e => {
+  const k = e.target.value; S.rev.kind = k;
+  if (REV_PRESETS[k]) Object.assign(S.rev, REV_PRESETS[k]);
+  if (k === 'file' && !REV.fileBytes) $('revFile').click();
+  revChanged();
+});
+for (const [id, key] of [['revSize', 'size'], ['revDecay', 'decay'], ['revDamp', 'damp']]) $(id).addEventListener('input', e => {
+  S.rev[key] = key === 'decay' ? Math.round(revPosToDecay(+e.target.value) * 100) / 100 : +e.target.value;
+  if (S.rev.kind !== 'file') S.rev.kind = 'custom';
+  revChanged();
+});
+$('revPre').addEventListener('input', e => { S.rev.pre = +e.target.value; revApplyPre(); revChanged(false); });
+$('revCross').addEventListener('change', e => { S.rev.cross = e.target.checked; REV.cache.clear(); revChanged(); });
+$('revTail').addEventListener('change', e => { S.rev.tail = e.target.checked; revChanged(false); });
+$('revLoad').onclick = () => $('revFile').click();
+$('revFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) { revShowInfo(); return; }
+  revSetFile(await f.arrayBuffer(), f.name);
+  S.rev.kind = 'file'; revChanged();
+  const ir = await buildIR(ctx ? ctx.sampleRate : 48000);
+  if (!ir) setStatus(`Could not read “${f.name}” as audio.`, true);
+});
+
+// ================= LFOs =================
+const LFO_RATE_NORM = r => Math.round(Math.log(r / LFO_MIN_HZ) / Math.log(LFO_MAX_HZ / LFO_MIN_HZ) * 1000);
+const LFO_NORM_RATE = n => LFO_MIN_HZ * Math.pow(LFO_MAX_HZ / LFO_MIN_HZ, n / 1000);
+const lfoTargetOK = id => !!PDEFS[id] && id !== 'morph' && !PDEFS[id].lfoSeed;
+const lfoPanels = new Map();                              // seed → { el, meter, info }
+function lfoDefaults(target) {
+  const seed = SESS.lfos.reduce((m, l) => Math.max(m, l.seed), 0) + 1;
+  return { seed, target, on: true, wave: 'sine', mode: 'hz', sync: '1', planet: 'Earth', oct: 0, uni: false, phase: 0, delay: 0, fade: 0 };
+}
+const fmtPeriod = sec => !isFinite(sec) ? '–' : sec < 1 ? fmt(sec * 1000, 0) + ' ms' : sec < 60 ? fmt(sec, sec < 10 ? 2 : 1) + ' s' : sec < 3600 ? fmt(sec / 60, 2) + ' min' : fmt(sec / 3600, 2) + ' h';
+function fmtHz(f) { return f >= 1 ? fmt(f, 2) : String(Number(f.toPrecision(4))); }
+function lfoInfo(l, rate = S.v[lfoParamIds(l.seed)[1]]) {
+  if (l.mode === 'beat') {
+    const r = l.sync, f = S.v.beat * (r.includes('/') ? 1 / +r.split('/')[1] : +r);
+    return `= ${fmtHz(f)} Hz at the current beat (${fmt(S.v.beat, 2)} Hz), one cycle every ${fmtPeriod(1 / f)}`;
+  }
+  const f = lfoRateHz(l, rate);
+  if (l.mode === 'planet') {
+    const i = Math.max(0, PLANETS.findIndex(p => p[0] === l.planet)), P = PLANETS[i], n = planetOct(i) + (l.oct || 0);
+    return `${P[0]}: ${P[2]} ${P[1]} d = ${planetHz(i).toExponential(4)} Hz × 2^${n} = ${fmtHz(f)} Hz · one cycle every ${fmtPeriod(1 / f)} · Cousto tone ${fmt(planetTone(i), 2)} Hz`;
+  }
+  return `one cycle every ${fmtPeriod(1 / f)}`;
+}
+function buildLfoMenu() {
+  let html = '<option value="">+ Add LFO…</option>';
+  for (const [g, ids] of PARAM_GROUPS) {
+    const ok = ids.filter(lfoTargetOK); if (!ok.length) continue;
+    html += `<optgroup label="${g}">` + ok.map(id => `<option value="${id}">${PDEFS[id].label}</option>`).join('') + '</optgroup>';
+  }
+  $('lfoAdd').innerHTML = html;
+}
+function buildLfoPanel(l) {
+  const el = document.createElement('div');
+  el.className = 'lfo-panel';
+  const opt = (pairs, cur) => pairs.map(([v, t]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${t}</option>`).join('');
+  el.innerHTML = `
+    <div class="lfo-head"><span class="lfo-name"></span><button class="toggle" data-k="on"></button><div class="lfo-meter" title="Current LFO output"><i></i></div><button class="ghost small" data-k="del" title="Remove this LFO">✕</button></div>
+    <div class="row"><label>Waveform</label><select data-k="wave">${opt(Object.entries(LFO_WAVES), l.wave)}</select>
+      <select data-k="uni">${opt([[0, 'Bipolar (±)'], [1, 'Unipolar (+ only)']], l.uni ? 1 : 0)}</select></div>
+    <div class="row"><label>Rate</label><select data-k="mode">${opt([['hz', 'Free (Hz)'], ['beat', 'Beat sync'], ['planet', 'Planet']], l.mode)}</select>
+      <input type="range" data-k="rateR" data-show="hz"><input type="number" data-k="rate" data-show="hz" min="${LFO_MIN_HZ}" max="${LFO_MAX_HZ}" step="any"><span class="unit" data-show="hz">Hz</span>
+      <select data-k="sync" data-show="beat">${opt(LFO_SYNC.map(r => [r, (r.includes('/') ? r.replace('1/2', '½').replace('1/4', '¼').replace('1/8', '⅛') : r) + ' × beat']), l.sync)}</select>
+      <select data-k="planet" data-show="planet">${opt(PLANETS.map(p => [p[0], p[0]]), l.planet)}</select>
+      <span class="inline" data-show="planet">octave <input type="number" class="short" data-k="oct" min="-8" max="16" step="1"></span></div>
+    <div class="lfo-info"></div>
+    <div class="row"><label>Amount</label><input type="range" data-k="amount"><span class="val" data-v="amount"></span></div>
+    <div class="row"><label>Phase</label><input type="range" data-k="phase" min="0" max="359" step="1"><span class="val" data-v="phase"></span></div>
+    <div class="row"><label>Delay</label><input type="number" class="short" data-k="delay" min="0" max="36000" step="0.1"><span class="unit">s</span>
+      <label style="flex-basis:auto;margin-left:14px">Fade-in</label><input type="number" class="short" data-k="fade" min="0" max="36000" step="0.1"><span class="unit">s</span></div>`;
+  const q = k => el.querySelector(`[data-k="${k}"]`);
+  const P = { el, meter: el.querySelector('.lfo-meter i'), info: el.querySelector('.lfo-info') };
+  const changed = () => { showLfo(l); pushLfos(); markAutomated(); scheduleSave(); };
+  q('on').onclick = () => { l.on = !l.on; changed(); };
+  q('del').onclick = () => removeLfo(l);
+  q('wave').onchange = e => { l.wave = e.target.value; changed(); };
+  q('uni').onchange = e => { l.uni = e.target.value === '1'; changed(); };
+  q('mode').onchange = e => { l.mode = e.target.value; changed(); };
+  q('sync').onchange = e => { l.sync = e.target.value; changed(); };
+  q('planet').onchange = e => { l.planet = e.target.value; changed(); };
+  // rate + amount are parameters (automatable, MIDI): bound through the generic controls
+  const [aid, rid] = lfoParamIds(l.seed);
+  bindRange(q('amount'), aid); reg(aid).vals.push(el.querySelector('[data-v=amount]'));
+  bindRange(q('rateR'), rid); reg(rid).nums.push(q('rate'));
+  q('rate').addEventListener('input', e => { const r = parseFloat(e.target.value); if (r > 0) setParam(rid, r); });
+  q('rate').addEventListener('change', e => { e.target.value = fmt(S.v[rid], 4); });
+  for (const k of ['oct', 'phase', 'delay', 'fade']) q(k).oninput = e => {
+    const x = parseFloat(e.target.value); if (!isFinite(x)) return;
+    const lim = { oct: [-8, 16], phase: [0, 359], delay: [0, 36000], fade: [0, 36000] }[k];
+    l[k] = Math.min(lim[1], Math.max(lim[0], k === 'oct' ? Math.round(x) : x)); changed();
+  };
+  lfoPanels.set(l.seed, P);
+  $('lfoList').appendChild(el);
+  showParam(aid, S.v[aid]); showParam(rid, S.v[rid]);
+  showLfo(l);
+}
+function showLfo(l) {
+  const P = lfoPanels.get(l.seed); if (!P) return;
+  const el = P.el, q = k => el.querySelector(`[data-k="${k}"]`), act = document.activeElement;
+  el.querySelector('.lfo-name').textContent = PDEFS[l.target].label;
+  el.classList.toggle('off', !l.on);
+  const on = q('on'); on.textContent = l.on ? 'On' : 'Off'; on.classList.toggle('on', l.on);
+  q('wave').value = l.wave; q('uni').value = l.uni ? '1' : '0'; q('mode').value = l.mode; q('sync').value = l.sync; q('planet').value = l.planet;
+  for (const k of ['oct', 'delay', 'fade']) if (q(k) !== act) q(k).value = l[k];
+  q('phase').value = l.phase;
+  el.querySelector('[data-v=phase]').textContent = fmt(l.phase, 0) + '°';
+  el.querySelectorAll('[data-show]').forEach(x => { x.hidden = x.dataset.show !== l.mode; });
+  P.info.textContent = lfoInfo(l);
+}
+function dropLfoControls() { for (const id in ctl) if (/^lfo\d+_(amt|rate)$/.test(id)) delete ctl[id]; }
+function rebuildLfos() { $('lfoList').innerHTML = ''; lfoPanels.clear(); dropLfoControls(); for (const l of SESS.lfos) buildLfoPanel(l); }
+// LFO list changed: parameter definitions, envelope menu, MIDI table
+function lfoDefsChanged() { registerLfoDefs(SESS.lfos); buildAddMenu(); if (midiBuilt) buildMidiTable(); }
+function addLfo(target) {
+  const l = lfoDefaults(target), [aid, rid] = lfoParamIds(l.seed);
+  SESS.lfos.push(l); lfoDefsChanged();
+  S.v[aid] = 20; S.v[rid] = 0.1;
+  buildLfoPanel(l); pushParams(); pushLfos(); markAutomated(); scheduleSave();
+  return l;
+}
+// Removing an LFO also removes its parameters' envelopes, lanes and values.
+function removeLfo(l) {
+  const P = lfoPanels.get(l.seed); if (P) P.el.remove(); lfoPanels.delete(l.seed);
+  for (const id of lfoParamIds(l.seed)) {
+    delete S.v[id]; delete SESS.env[id]; delete ctl[id];
+    if (LANES[id]) { LANES[id].el.remove(); delete LANES[id]; }
+  }
+  SESS.lanes = SESS.lanes.filter(id => !lfoParamIds(l.seed).includes(id));
+  SESS.lfos = SESS.lfos.filter(x => x !== l);
+  lfoDefsChanged(); pushParams(); pushLfos(); pushSession(); showEmpty(); redrawTimeline(); markAutomated(); scheduleSave();
+}
+function pushLfos() { if (engine) engine.post({ type: 'lfos', list: SESS.lfos }); }
+$('lfoAdd').addEventListener('change', e => {
+  const id = e.target.value; e.target.value = ''; if (!lfoTargetOK(id)) return;
+  if (SESS.lfos.length >= 32) { setStatus('At most 32 LFOs.', true); return; }
+  addLfo(id);
+});
+$('lfoClear').onclick = () => { if (!SESS.lfos.length || !confirm('Remove all LFOs (and their envelopes)?')) return; for (const l of [...SESS.lfos]) removeLfo(l); };
+// LFO clock at a display moment (from the engine reports, extrapolated like the beat phase)
+function lfoClock(st) { const dt = st.c - st.r.t; return { t: (st.r.lfoT || 0) + dt, B: (st.r.cyc || 0) + st.r.phase + st.r.beat * dt }; }
+// One LFO now: cycle position (incl. phase) and amount, from an engine report rep ([seed, cycles, Hz,
+// amount] at its time) dt seconds later; beat-synced LFOs use the beat cycles B.
+function lfoNow(l, rep, dt, t, B) {
+  const e = rep && rep.find(x => x[0] === l.seed); if (!e) return null;
+  return { cyc: l.mode === 'beat' ? lfoCycles(l, t, B) : e[1] + e[2] * dt + (l.phase || 0) / 360, amt: e[3] };
+}
+// Flicker targets are evaluated on the main thread (live from the reports, export from frame snapshots).
+function lfoVisual(id, base, rep, dt, t, B) {
+  let acc = 0, any = false;
+  for (const l of SESS.lfos) if (l.target === id && l.on) { const k = lfoNow(l, rep, dt, t, B); if (k) { acc += lfoShape(l, k.cyc, t, k.amt); any = true; } }
+  return any ? fromNorm(PDEFS[id], toNorm(PDEFS[id], base) + acc) : base;
+}
+function updateLfoMeters(st) {
+  if (!SESS.lfos.length) return;
+  const k = st ? lfoClock(st) : null, rep = st && st.r.lfo, dt = st ? st.c - st.r.t : 0;
+  for (const l of SESS.lfos) {
+    const P = lfoPanels.get(l.seed); if (!P) continue;
+    const now = k && l.on ? lfoNow(l, rep, dt, k.t, k.B) : null;
+    if (!now) { P.meter.style.width = '0'; continue; }
+    const m = Math.max(-1, Math.min(1, lfoShape(l, now.cyc, k.t, 100)));
+    P.meter.style.left = (50 + Math.min(0, m) * 50) + '%'; P.meter.style.width = Math.abs(m) * 50 + '%';
+  }
+}
+// BPM entry for the beat
+function showBeatUnit() {
+  const bpm = S.beatUnit === 'bpm';
+  $('beatHz').hidden = bpm; $('beatBpm').hidden = !bpm; $('beatUnit').textContent = bpm ? 'BPM' : 'Hz';
+  $('beatBpm').value = +(S.v.beat * 60).toFixed(2);
+}
+$('beatUnit').onclick = () => { S.beatUnit = S.beatUnit === 'bpm' ? 'hz' : 'bpm'; showBeatUnit(); scheduleSave(); };
+$('beatBpm').addEventListener('input', e => { const b = parseFloat(e.target.value); if (isFinite(b)) setParam('beat', b / 60); });
+$('beatBpm').addEventListener('change', e => { e.target.value = +(S.v.beat * 60).toFixed(2); });
+
+// ================= Engine messaging =================
+function pushParams() { if (engine) engine.post({ type: 'params', values: staticValues() }); }
+function pushSession() { if (engine) engine.post({ type: 'session', env: audioEnv(), len: SESS.len, loop: SESS.loop }); }
+function pushTransport() { if (engine) engine.post({ type: 'transport', playing: SESS.playing, t: SESS.pos, seq: SESS.seq }); }
+
+// ================= Audio =================
+function onReport(m) { reports.push(m); if (reports.length > 300) reports.splice(0, reports.length - 300); }
+async function createWorkletEngine() {
+  if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') return null;
+  const src = coreSrc + '\n' + wkSrc, urls = [];
+  // file:// pages have a "null" origin: Chrome refuses blob: modules there, so try data: too.
+  if (location.protocol !== 'file:') urls.push(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
+  urls.push('data:application/javascript;charset=utf-8,' + encodeURIComponent(src));
+  for (const url of urls) {
+    try {
+      await ctx.audioWorklet.addModule(url);
+      const node = new AudioWorkletNode(ctx, 'binaural-bank', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 2] });
+      const out = new AudioWorkletNode(ctx, 'binaural-out', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
+      node.connect(out, 0, 0);
+      node.port.onmessage = e => onReport(e.data);
+      node.onprocessorerror = out.onprocessorerror = () => setStatus('Audio engine error, see console', true);
+      // out → speakers; sendOut = [node, output] feeds the reverb; wetIn = [node, input] takes it back
+      return { mode: 'worklet', node, out, sendOut: [node, 1], wetIn: [out, 1], post: m => node.port.postMessage(m) };
+    } catch (err) { console.warn('AudioWorklet route failed:', url.slice(0, 30), err); }
+  }
+  return null;
+}
+// Fallback: the same engine code on the main thread (works from file:// in any case).
+function createScriptEngine() {
+  const factory = makeDspFactory();
+  const dsp = factory(ctx.sampleRate), proc = dsp.make();
+  proc.port.postMessage = onReport;
+  // 4 channels out: dry L/R (knee applied here: in this mode the reverb return is not limited), send L/R
+  const node = ctx.createScriptProcessor(1024, 1, 4);
+  node.onaudioprocess = e => {
+    dsp.setTime(e.playbackTime);
+    const ob = e.outputBuffer, d0 = ob.getChannelData(0), d1 = ob.getChannelData(1);
+    proc.process([], [[d0, d1], [ob.getChannelData(2), ob.getChannelData(3)]]);
+    for (let i = 0; i < d0.length; i++) { d0[i] = outKnee(d0[i]); d1[i] = outKnee(d1[i]); }
+  };
+  const split = ctx.createChannelSplitter(4), dry = ctx.createChannelMerger(2), snd = ctx.createChannelMerger(2);
+  node.connect(split); split.connect(dry, 0, 0); split.connect(dry, 1, 1); split.connect(snd, 2, 0); split.connect(snd, 3, 1);
+  return { mode: 'script', node, out: dry, sendOut: [snd, 0], wetIn: [ctx.destination, 0], post: m => proc.onMsg(JSON.parse(JSON.stringify(m))) };
+}
+function updateTransport() {
+  const on = !!ctx && ctx.state === 'running';
+  $('startBtn').textContent = !ctx ? '▶ Start audio' : on ? '■ Pause audio' : '▶ Resume audio';
+  $('fsBtn').disabled = !on;
+  $('flickerBtn').disabled = !on;
+}
+async function ensureAudio() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    ctx.onstatechange = updateTransport;
+    ctx.resume();                          // claim the click (user gesture) right away
+    setStatus('Loading audio engine…');
+    engine = await createWorkletEngine() || createScriptEngine();
+    engine.out.connect(ctx.destination);
+    revSetupLive();
+    pushParams(); pushLfos(); pushSession(); pushTransport();
+    setStatus('');
+  }
+  if (ctx.state !== 'running') await ctx.resume();
+  updateTransport();
+}
+$('startBtn').onclick = async () => {
+  try {
+    if (ctx && ctx.state === 'running') await ctx.suspend(); else await ensureAudio();
+    updateTransport();
+  } catch (err) { setStatus('Could not start audio: ' + (err && err.message ? err.message : err), true); console.error(err); }
+};
+window.addEventListener('error', e => setStatus('Script error: ' + e.message, true));
+
+// Beat phase + session time at a given display moment. getOutputTimestamp links the context time
+// now leaving the speakers to performance.now(); between engine reports we extrapolate.
+function stateAt(perfMs) {
+  const ot = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  let c;
+  if (ot && ot.performanceTime > 0) c = ot.contextTime + (perfMs - ot.performanceTime) / 1000;
+  else c = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) + (perfMs - performance.now()) / 1000;
+  let r = reports[0];
+  for (let i = reports.length - 1; i >= 0; i--) if (reports[i].t <= c) { r = reports[i]; break; }
+  const ph = r.phase + r.beat * (c - r.t);
+  let s = r.sessT;
+  if (r.playing) { s += c - r.t; if (s >= SESS.len) s = SESS.loop ? s % SESS.len : SESS.len; }
+  return { phase: ph - Math.floor(ph), beat: r.beat, r, c, sessT: Math.max(0, s) };
+}
+
+// ================= Session transport =================
+function applyEnvAt(t) {
+  for (const id in SESS.env) if (SESS.env[id].length) { dropMorph(id); S.v[id] = evalEnv(PDEFS[id], SESS.env[id], t); showParam(id, S.v[id]); }
+  if (SESS.color.length) { S.color = evalColor(t).slice(); showColor(S.color); }
+  onStaticChange();
+}
+async function sessionPlay() {
+  try { await ensureAudio(); } catch (err) { setStatus('Could not start audio: ' + err.message, true); return; }
+  if (SESS.pos >= SESS.len - 0.05) SESS.pos = 0;
+  SESS.playing = true; SESS.seq++;
+  pushTransport(); showSessButtons();
+}
+function sessionStop() {
+  if (!SESS.playing) return;
+  SESS.playing = false; SESS.seq++;
+  applyEnvAt(SESS.pos);                   // static values = where the envelopes are now → no jump
+  pushTransport(); showSessButtons();
+}
+function onSessionEnded() {
+  SESS.playing = false; SESS.pos = SESS.len;
+  applyEnvAt(SESS.len); showSessButtons();
+}
+function seek(t) {
+  SESS.pos = Math.min(SESS.len, Math.max(0, t)); SESS.seq++;
+  pushTransport();
+  if (!SESS.playing) applyEnvAt(SESS.pos); // chase: show the session state at the new position
+  showPlayhead();
+}
+function showSessButtons() { $('sPlay').textContent = SESS.playing ? '■ Stop session' : '▶ Play session'; }
+$('sPlay').onclick = () => SESS.playing ? sessionStop() : sessionPlay();
+$('sRewind').onclick = () => seek(0);
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (['input', 'select', 'textarea', 'button'].includes(tag)) return;
+  e.preventDefault();
+  SESS.playing ? sessionStop() : sessionPlay();
+});
+
+function showLength() { $('lenMin').value = Math.floor(SESS.len / 60); $('lenSec').value = Math.round(SESS.len % 60); }
+function onLengthInput() {
+  const m = parseFloat($('lenMin').value) || 0, s = parseFloat($('lenSec').value) || 0;
+  const len = Math.min(36000, Math.max(5, Math.round(m * 60 + s)));
+  if (len === SESS.len) return;
+  if (SESS.stretch) {
+    const k = len / SESS.len;
+    for (const id in SESS.env) for (const p of SESS.env[id]) p[0] *= k;
+    for (const p of SESS.color) p[0] *= k;
+    SESS.pos *= k;
+  }
+  SESS.len = len; SESS.pos = Math.min(SESS.pos, len);
+  VIEW.t0 = 0; VIEW.t1 = len;
+  pushSession(); pushTransport(); redrawTimeline(); scheduleSave();
+}
+$('lenMin').addEventListener('change', () => { onLengthInput(); showLength(); });
+$('lenSec').addEventListener('change', () => { onLengthInput(); showLength(); });
+$('loop').addEventListener('change', e => { SESS.loop = e.target.checked; pushSession(); scheduleSave(); });
+$('stretch').addEventListener('change', e => { SESS.stretch = e.target.checked; scheduleSave(); });
+
+// ================= Envelope lanes =================
+const LANE_H = 64, COLOR_H = 40, PAD = 7, HIT = 9;
+const LANES = {};                          // id → { id, el, cv, valEl, hoverEl, colorIn, sel, drag }
+const lanesEl = $('lanes'), ruler = $('ruler'), playhead = $('playhead');
+const ptsOf = id => id === 'color' ? SESS.color : SESS.env[id];
+const laneLabel = id => id === 'color' ? 'Flicker colour' : PDEFS[id].label;
+const sortPts = pts => pts.sort((a, b) => a[0] - b[0]);
+
+const PARAM_GROUPS = [
+  ['Tuning', ['beat', 'base', 'rise', 'xfade']],
+  ['Mix', ['master', 'tilt', '*activeH']],
+  ['Harmonics', Array.from({ length: NH }, (_, i) => 'h' + (i + 1))],
+  ['Noise', ['noiseLvl', 'noiseWidth', 'noisePan', 'noiseAP', 'noiseAPph', 'noiseHP', 'noiseLP', 'noiseQ', 'noiseAM', 'noiseAMst', 'noiseAMph']],
+  ['Reverb', ['revMix']],
+  ['Flicker', ['color', 'intensity', 'phaseOff']],
+];
+let addMenuBound = false;
+function buildAddMenu() {
+  const sel = $('addLane');
+  const lfoIds = SESS.lfos.flatMap(l => lfoParamIds(l.seed)).filter(id => PDEFS[id]);
+  const groups = lfoIds.length ? [...PARAM_GROUPS, ['LFOs', lfoIds]] : PARAM_GROUPS;
+  let html = '<option value="">+ Add envelope…</option>';
+  for (const [g, ids] of groups) {
+    html += `<optgroup label="${g}">`;
+    for (const id of ids) html += `<option value="${id}">${id === '*activeH' ? 'All harmonics that are up' : laneLabel(id)}</option>`;
+    html += '</optgroup>';
+  }
+  sel.innerHTML = html;
+  if (addMenuBound) return; addMenuBound = true;
+  sel.addEventListener('change', () => {
+    const id = sel.value; sel.value = '';
+    if (!id) return;
+    if (id === '*activeH') { for (let h = 1; h <= NH; h++) if (S.v['h' + h] > 0) addLane('h' + h); }
+    else addLane(id);
+  });
+}
+
+function addLane(id) {
+  if (LANES[id]) { LANES[id].el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  if (id !== 'color' && !SESS.env[id]) SESS.env[id] = [];
+  if (!SESS.lanes.includes(id)) SESS.lanes.push(id);
+  buildLane(id);
+  commit();
+}
+function removeLane(id) {
+  if (ptsOf(id).length && !confirm(`Remove the envelope for "${laneLabel(id)}" and its ${ptsOf(id).length} point(s)?`)) return;
+  if (id === 'color') SESS.color = []; else delete SESS.env[id];
+  SESS.lanes = SESS.lanes.filter(x => x !== id);
+  LANES[id].el.remove(); delete LANES[id];
+  commit(); showEmpty();
+}
+function showEmpty() {
+  let e = lanesEl.querySelector('.lanes-empty');
+  if (!SESS.lanes.length && !e) { e = document.createElement('div'); e.className = 'lanes-empty'; e.textContent = 'No envelopes yet. Pick a parameter in “+ Add envelope…” to automate it.'; lanesEl.appendChild(e); }
+  if (SESS.lanes.length && e) e.remove();
+}
+
+function buildLane(id) {
+  const el = document.createElement('div');
+  el.className = 'lane';
+  el.innerHTML = `<div class="lane-head">
+      <span class="lane-name"></span><span class="lane-val"></span><span class="lane-hover"></span>
+      ${id === 'color' ? '<input type="color" title="Colour of the selected point" disabled>' : ''}
+      <button class="ghost" data-act="add" title="Add a point at the playhead with the current value">◆</button>
+      <button class="ghost" data-act="del" title="Remove this envelope">✕</button>
+    </div><canvas></canvas>`;
+  const L = { id, el, cv: el.querySelector('canvas'), valEl: el.querySelector('.lane-val'), hoverEl: el.querySelector('.lane-hover'),
+    colorIn: el.querySelector('input[type=color]'), sel: null, drag: null, h: id === 'color' ? COLOR_H : LANE_H };
+  el.querySelector('.lane-name').textContent = laneLabel(id);
+  L.cv.style.height = L.h + 'px';
+  el.querySelector('[data-act=add]').onclick = () => addPointAtPlayhead(L);
+  el.querySelector('[data-act=del]').onclick = () => removeLane(id);
+  if (L.colorIn) L.colorIn.addEventListener('input', () => { if (L.sel) { L.sel[1] = hex2rgb(L.colorIn.value); drawLane(L); commit(); } });
+  bindLaneEvents(L);
+  LANES[id] = L;
+  lanesEl.appendChild(el);
+  showEmpty();
+  sizeCanvas(L.cv, L.h); drawLane(L); showLaneValue(L, currentValues());
+}
+
+const viewLen = () => VIEW.t1 - VIEW.t0;
+function geom(L) {
+  const W = L.cv.clientWidth || 1, H = L.h, vl = viewLen();
+  return { W, H,
+    x: t => (t - VIEW.t0) / vl * W,
+    t: x => {                                // snap to the session start/end when they are in view
+      if (x < 6 && VIEW.t0 <= 0) return 0;
+      if (x > W - 6 && VIEW.t1 >= SESS.len) return SESS.len;
+      return Math.min(SESS.len, Math.max(0, VIEW.t0 + x / W * vl));
+    },
+    y: n => PAD + (1 - n) * (H - 2 * PAD), n: y => Math.min(1, Math.max(0, 1 - (y - PAD) / (H - 2 * PAD))) };
+}
+function local(e, el) { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function hitPoint(L, x, y) {
+  const g = geom(L), pts = ptsOf(L.id);
+  let best = -1, bd = HIT * HIT;
+  pts.forEach((p, i) => {
+    const dx = g.x(p[0]) - x, dy = L.id === 'color' ? 0 : g.y(toNorm(PDEFS[L.id], p[1])) - y;
+    const d = dx * dx + dy * dy; if (d <= bd) { bd = d; best = i; }
+  });
+  return best;
+}
+// Curve handles: one per segment whose ends differ, drawn on the curve halfway in time.
+function curveHandles(L) {
+  if (L.id === 'color') return [];
+  const g = geom(L), def = PDEFS[L.id], pts = ptsOf(L.id), out = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const dn = toNorm(def, b[1]) - toNorm(def, a[1]);
+    if (Math.abs(dn) < 0.01 || g.x(b[0]) - g.x(a[0]) < 22) continue;
+    const tm = (a[0] + b[0]) / 2;
+    out.push({ i, x: g.x(tm), y: g.y(toNorm(def, evalEnv(def, pts, tm))), dir: Math.sign(dn), c: a[2] || 0 });
+  }
+  return out;
+}
+function hitHandle(L, x, y) {
+  for (const h of curveHandles(L)) if ((h.x - x) ** 2 + (h.y - y) ** 2 <= HIT * HIT) return h;
+  return null;
+}
+function hoverText(L, t, v) {
+  return fmtTime(t, true) + (L.id === 'color' ? '' : ' → ' + fmtVal(L.id, v));
+}
+function bindLaneEvents(L) {
+  const cv = L.cv;
+  cv.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const { x, y } = local(e, cv), g = geom(L), pts = ptsOf(L.id);
+    let i = hitPoint(L, x, y);
+    if (i < 0) {
+      const h = hitHandle(L, x, y);
+      if (h) {                               // bend a segment
+        L.bend = { i: h.i, y0: y, c0: h.c, dir: h.dir };
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+      const p = L.id === 'color' ? [g.t(x), S.color.slice()] : [g.t(x), fromNorm(PDEFS[L.id], g.n(y))];
+      pts.push(p); sortPts(pts); i = pts.indexOf(p);
+    }
+    L.drag = pts[i];
+    if (L.id === 'color') { L.sel = pts[i]; syncColorInput(L); }
+    cv.setPointerCapture(e.pointerId);
+    drawLane(L); commit();
+  });
+  cv.addEventListener('pointermove', e => {
+    const { x, y } = local(e, cv), g = geom(L);
+    if (L.bend) {
+      const p = ptsOf(L.id)[L.bend.i];
+      // dragging up always bends the curve upwards, whatever the segment's direction
+      let c = Math.max(-1, Math.min(1, L.bend.c0 - (L.bend.y0 - y) / 60 * L.bend.dir));
+      c = Math.round(c * 100) / 100;
+      if (c) p[2] = c; else p.length = 2;
+      L.hoverEl.textContent = c ? `curve ${c > 0 ? 'slow → fast' : 'fast → slow'} (${minus(fmt(c, 2))})` : 'curve: straight';
+      drawLane(L); commit();
+    } else if (L.drag) {
+      L.drag[0] = g.t(x);
+      if (L.id !== 'color') L.drag[1] = fromNorm(PDEFS[L.id], g.n(y));
+      sortPts(ptsOf(L.id));
+      L.hoverEl.textContent = hoverText(L, L.drag[0], L.drag[1]);
+      drawLane(L); commit();
+    } else {
+      const hit = hitPoint(L, x, y), hh = hit < 0 ? hitHandle(L, x, y) : null;
+      cv.style.cursor = hit >= 0 ? 'grab' : hh ? 'ns-resize' : 'crosshair';
+      if (hit >= 0) { const p = ptsOf(L.id)[hit]; L.hoverEl.textContent = 'point ' + hoverText(L, p[0], p[1]); }
+      else if (hh) L.hoverEl.textContent = 'drag up/down to bend this segment · double-click = straight';
+      else L.hoverEl.textContent = L.id === 'color' ? fmtTime(g.t(x), true) : hoverText(L, g.t(x), fromNorm(PDEFS[L.id], g.n(y)));
+    }
+  });
+  const end = () => { if (L.drag || L.bend) { L.drag = null; L.bend = null; drawLane(L); commit(); } };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { if (!L.drag && !L.bend) L.hoverEl.textContent = ''; });
+  const del = e => {
+    const { x, y } = local(e, cv), i = hitPoint(L, x, y);
+    if (i < 0) {
+      const h = hitHandle(L, x, y);
+      if (h) { ptsOf(L.id)[h.i].length = 2; drawLane(L); commit(); }
+      return;
+    }
+    const p = ptsOf(L.id).splice(i, 1)[0];
+    if (L.sel === p) { L.sel = null; syncColorInput(L); }
+    drawLane(L); commit();
+  };
+  cv.addEventListener('dblclick', del);
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); del(e); });
+}
+function syncColorInput(L) {
+  if (!L.colorIn) return;
+  const ok = L.sel && SESS.color.includes(L.sel);
+  L.colorIn.disabled = !ok;
+  if (ok) L.colorIn.value = rgb2hex(L.sel[1]);
+}
+function addPointAtPlayhead(L) {
+  const pts = ptsOf(L.id), t = SESS.pos;
+  const val = L.id === 'color' ? (SESS.playing ? evalColor(t) : S.color).slice() : currentValues()[L.id];
+  let p = pts.find(q => Math.abs(q[0] - t) < SESS.len / 2000);
+  if (p) p[1] = val; else { p = [t, val]; pts.push(p); sortPts(pts); }
+  if (L.id === 'color') { L.sel = p; syncColorInput(L); }
+  drawLane(L); commit();
+}
+
+// Anything in the session changed → engine, markers, autosave.
+function commit() { pushSession(); markAutomated(); scheduleSave(); }
+function markAutomated() {
+  for (const id in PDEFS) {
+    const a = automated(id), c = ctl[id];
+    if (c) for (const r of c.ranges) r.classList.toggle('auto', a);
+    if (PDEFS[id].fader) faders[PDEFS[id].h - 1].wrap.classList.toggle('auto', a);
+    const lf = SESS.lfos.some(l => l.on && l.target === id);
+    if (c) for (const r of c.ranges) r.classList.toggle('lfo', lf && !a);
+    if (PDEFS[id].fader) faders[PDEFS[id].h - 1].wrap.classList.toggle('lfo', lf);
+  }
+  colorsEl.classList.toggle('auto', automated('color'));
+}
+
+// ---- drawing
+function sizeCanvas(cv, h) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+}
+function tickStep(W) {
+  for (const s of [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600]) if (s / viewLen() * W >= 70) return s;
+  return 3600;
+}
+function prep(cv) { const g = cv.getContext('2d'), dpr = window.devicePixelRatio || 1; g.setTransform(dpr, 0, 0, dpr, 0, 0); return g; }
+function ticks(W) { const st = tickStep(W), out = []; for (let t = Math.ceil(VIEW.t0 / st - 1e-9) * st; t <= VIEW.t1 + 1e-6; t += st) out.push(t); return { st, list: out }; }
+function drawGrid(g, W, H) {
+  g.strokeStyle = '#262a37'; g.lineWidth = 1; g.beginPath();
+  for (const t of ticks(W).list) { if (t <= 0 || t >= SESS.len) continue; const x = Math.round((t - VIEW.t0) / viewLen() * W) + .5; g.moveTo(x, 0); g.lineTo(x, H); }
+  g.stroke();
+}
+function drawLane(L) {
+  const cv = L.cv, gx = geom(L), W = gx.W, H = gx.H, g = prep(cv), pts = ptsOf(L.id);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#171a22'; g.fillRect(0, 0, W, H);
+  if (L.id === 'color') {
+    if (!pts.length) {
+      g.fillStyle = rgb2hex(S.color); g.globalAlpha = .25; g.fillRect(0, PAD, W, H - 2 * PAD); g.globalAlpha = 1;
+    } else {
+      for (let x = 0; x < W; x += 2) { g.fillStyle = rgb2hex(evalColor(gx.t(x + 1))); g.fillRect(x, PAD, 2, H - 2 * PAD); }
+    }
+    drawGrid(g, W, H);
+    for (const p of pts) {
+      const x = gx.x(p[0]), sel = p === L.sel;
+      if (x < -10 || x > W + 10) continue;
+      g.beginPath(); g.arc(x, H / 2, sel ? 8 : 6, 0, Math.PI * 2);
+      g.fillStyle = rgb2hex(p[1]); g.fill();
+      g.lineWidth = 2; g.strokeStyle = sel ? '#ffb84d' : '#fff'; g.stroke();
+    }
+    if (!pts.length) emptyText(g, W, H, 'Click to add a colour point (uses the current flicker colour)');
+    return;
+  }
+  const def = PDEFS[L.id];
+  drawGrid(g, W, H);
+  if (!pts.length) {
+    const y = gx.y(toNorm(def, S.v[L.id]));
+    g.setLineDash([4, 4]); g.strokeStyle = '#5a6175'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]);
+    emptyText(g, W, H, 'Click to add points');
+    return;
+  }
+  // Sample the envelope across the visible width (handles curves and zoom), plus exact point positions.
+  const xs = [];
+  for (let x = 0; x <= W; x += 2) xs.push(x);
+  for (const p of pts) { const x = gx.x(p[0]); if (x > 0 && x < W) xs.push(x); }
+  xs.sort((a, b) => a - b);
+  const yAt = x => gx.y(toNorm(def, evalEnv(def, pts, VIEW.t0 + x / W * viewLen())));
+  g.beginPath(); g.moveTo(0, H);
+  for (const x of xs) g.lineTo(x, yAt(x));
+  g.lineTo(W, H); g.closePath();
+  g.fillStyle = 'rgba(255,184,77,.12)'; g.fill();
+  g.beginPath();
+  xs.forEach((x, k) => k ? g.lineTo(x, yAt(x)) : g.moveTo(x, yAt(x)));
+  g.strokeStyle = '#ffb84d'; g.lineWidth = 2; g.stroke();
+  for (const h of curveHandles(L)) {          // curve handles: small diamonds (filled when bent)
+    if (h.x < -6 || h.x > W + 6) continue;
+    g.beginPath(); g.moveTo(h.x, h.y - 5); g.lineTo(h.x + 5, h.y); g.lineTo(h.x, h.y + 5); g.lineTo(h.x - 5, h.y); g.closePath();
+    g.fillStyle = h.c ? '#ffb84d' : '#1d2029'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#ffb84d'; g.stroke();
+  }
+  for (const p of pts) {
+    const x = gx.x(p[0]), y = gx.y(toNorm(def, p[1]));
+    if (x < -10 || x > W + 10) continue;
+    g.beginPath(); g.arc(x, y, p === L.drag ? 6 : 4.5, 0, Math.PI * 2);
+    g.fillStyle = '#1d2029'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#ffd590'; g.stroke();
+  }
+}
+function emptyText(g, W, H, txt) {
+  g.fillStyle = '#6b7389'; g.font = '12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(txt, W / 2, H / 2);
+}
+function drawRuler() {
+  const W = ruler.clientWidth || 1, H = 26, g = prep(ruler), tk = ticks(W);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#232735'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#4a5068'; g.fillStyle = '#9aa3b5'; g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle';
+  g.beginPath();
+  for (const t of tk.list) {
+    const x = Math.round((t - VIEW.t0) / viewLen() * W) + .5;
+    g.moveTo(x, H - 8); g.lineTo(x, H);
+    const label = tk.st < 1 ? fmtTime(t, true) : fmtTime(t);
+    g.textAlign = x < 24 ? 'left' : x > W - 24 ? 'right' : 'center';
+    g.fillText(label, x < 24 ? x + 3 : x > W - 24 ? x - 3 : x, 9);
+  }
+  g.stroke();
+}
+// resize = canvases changed size (layout); otherwise only the view/content changed
+function redrawTimeline(resize = true) {
+  if (resize) { sizeCanvas(ruler, 26); for (const id in LANES) sizeCanvas(LANES[id].cv, LANES[id].h); }
+  drawRuler();
+  for (const id in LANES) drawLane(LANES[id]);
+  showPlayhead(); showScrollbar();
+}
+function showPlayhead() {
+  const W = ruler.clientWidth || 1, x = (SESS.pos - VIEW.t0) / viewLen() * W;
+  playhead.style.display = x < -1 || x > W + 1 ? 'none' : '';
+  playhead.style.transform = `translateX(${x.toFixed(1)}px)`;
+  $('sTime').textContent = `${fmtTime(SESS.pos, true)} / ${fmtTime(SESS.len)}`;
+}
+function showLaneValue(L, cur) {
+  const txt = L.id === 'color' ? '' : fmtVal(L.id, cur[L.id]);
+  if (L.valEl.textContent !== txt) L.valEl.textContent = txt;
+}
+const rulerT = e => VIEW.t0 + local(e, ruler).x / (ruler.clientWidth || 1) * viewLen();
+let rulerDrag = false;
+ruler.addEventListener('pointerdown', e => { rulerDrag = true; ruler.setPointerCapture(e.pointerId); seek(rulerT(e)); });
+ruler.addEventListener('pointermove', e => { if (rulerDrag) seek(rulerT(e)); });
+ruler.addEventListener('pointerup', () => { rulerDrag = false; });
+ruler.addEventListener('pointercancel', () => { rulerDrag = false; });
+new ResizeObserver(() => redrawTimeline()).observe($('timeline'));
+
+// ---- zoom & scroll
+const MIN_VIEW = 4;
+function setView(t0, len) {
+  len = Math.min(SESS.len, Math.max(Math.min(MIN_VIEW, SESS.len), len));
+  t0 = Math.min(SESS.len - len, Math.max(0, t0));
+  if (t0 === VIEW.t0 && t0 + len === VIEW.t1) return;
+  VIEW.t0 = t0; VIEW.t1 = t0 + len;
+  redrawTimeline(false);
+}
+function zoomAt(tc, factor) { const vl = viewLen(), nl = vl * factor; setView(tc - (tc - VIEW.t0) * nl / vl, nl); }
+const zoomCentre = () => (SESS.pos >= VIEW.t0 && SESS.pos <= VIEW.t1) ? SESS.pos : (VIEW.t0 + VIEW.t1) / 2;
+$('zoomIn').onclick = () => zoomAt(zoomCentre(), 0.5);
+$('zoomOut').onclick = () => zoomAt(zoomCentre(), 2);
+$('zoomFit').onclick = () => setView(0, SESS.len);
+$('timeline').addEventListener('wheel', e => {
+  const W = ruler.clientWidth || 1, x = e.clientX - ruler.getBoundingClientRect().left;
+  if (e.ctrlKey || e.metaKey) {               // ctrl/⌘ + wheel, or trackpad pinch
+    e.preventDefault();
+    zoomAt(VIEW.t0 + x / W * viewLen(), Math.exp(Math.max(-50, Math.min(50, e.deltaY)) * 0.01));
+  } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    e.preventDefault();
+    const d = e.deltaX || e.deltaY;
+    setView(VIEW.t0 + d / W * viewLen(), viewLen());
+  }
+}, { passive: false });
+const hscroll = $('hscroll'), hthumb = $('hthumb');
+function showScrollbar() {
+  hthumb.style.left = (VIEW.t0 / SESS.len * 100) + '%';
+  hthumb.style.width = Math.max(2, viewLen() / SESS.len * 100) + '%';
+  hscroll.classList.toggle('full', viewLen() >= SESS.len - 1e-6);
+}
+let thumbDrag = null;
+hscroll.addEventListener('pointerdown', e => {
+  const W = hscroll.clientWidth || 1, x = local(e, hscroll).x, tx = VIEW.t0 / SESS.len * W, tw = viewLen() / SESS.len * W;
+  if (x < tx || x > tx + tw) setView(x / W * SESS.len - viewLen() / 2, viewLen());   // jump there
+  thumbDrag = { x0: x, t0: VIEW.t0 };
+  hscroll.setPointerCapture(e.pointerId);
+});
+hscroll.addEventListener('pointermove', e => { if (thumbDrag) setView(thumbDrag.t0 + (local(e, hscroll).x - thumbDrag.x0) / (hscroll.clientWidth || 1) * SESS.len, viewLen()); });
+hscroll.addEventListener('pointerup', () => { thumbDrag = null; });
+hscroll.addEventListener('pointercancel', () => { thumbDrag = null; });
+
+// ================= Save / load =================
+let saveTimer = 0;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {} }, 400); }
+function serialize(embedIR = false) {
+  const rev = Object.assign({}, S.rev);
+  if (embedIR && S.rev.kind === 'file' && REV.fileBytes) rev.irData = bytesToB64(REV.fileBytes);
+  return { app: 'binaural-visual', version: 6, rev, v: S.v, hyper: S.hyper, curve: S.curve, thr: S.thr, style: S.style, avOff: S.avOff, color: S.color, presets: PRESETS, noiseColor: S.noiseColor, noiseShape: S.noiseShape, noiseAMmode: S.noiseAMmode, noiseAPrate: S.noiseAPrate,
+    beatUnit: S.beatUnit,
+    session: { len: SESS.len, loop: SESS.loop, stretch: SESS.stretch, lanes: SESS.lanes, env: SESS.env, color: SESS.color, lfos: SESS.lfos } };
+}
+function deserialize(o) {
+  if (!o || typeof o !== 'object' || !o.v) throw new Error('This is not a Binaural Visual session file');
+  const num = (x, lo, hi, d) => Number.isFinite(+x) && x !== null && x !== '' ? Math.min(hi, Math.max(lo, +x)) : d;
+  const v = defaultValues();
+  for (const id in v) if (o.v[id] !== undefined) v[id] = num(o.v[id], PDEFS[id].min, PDEFS[id].max, v[id]);
+  S.v = v; S.hyper = !!o.hyper; S.curve = o.curve === 'octave' ? 'octave' : 'rise';
+  S.thr = num(o.thr, 1, 200, 20); S.style = o.style === 'square' ? 'square' : 'sin';
+  const rv = o.rev && typeof o.rev === 'object' ? o.rev : {};
+  S.rev = { kind: REV_KINDS.includes(rv.kind) ? rv.kind : 'hall', size: num(rv.size, 0, 100, 55), decay: num(rv.decay, 0.2, 10, 2.2),
+    damp: num(rv.damp, 0, 100, 35), pre: num(rv.pre, 0, 200, 20), cross: !!rv.cross, tail: rv.tail !== false,
+    fileName: typeof rv.fileName === 'string' ? rv.fileName.slice(0, 200) : '' };
+  REV.pending = typeof rv.irData === 'string' ? rv.irData : null;
+  for (const k in NOISE_SWITCHES) S[k] = NOISE_SWITCHES[k].includes(o[k]) ? o[k] : { noiseColor: 'white', noiseShape: 'sin', noiseAMmode: 'mono', noiseAPrate: '1' }[k];
+  S.avOff = num(o.avOff, -200, 200, 0); S.color = validRgb(o.color) || DEFAULT_COLOR.slice();
+  const s = o.session || {};
+  // LFOs (sanitised; unknown targets dropped)
+  const seen = new Set();
+  const rawLfos = (Array.isArray(s.lfos) ? s.lfos : []).filter(l => l && typeof l === 'object' && lfoTargetOK(l.target)).slice(0, 32);
+  SESS.lfos = rawLfos.filter(l => l && typeof l === 'object' && lfoTargetOK(l.target)).slice(0, 32).map((l, i) => {
+    let seed = Number.isInteger(l.seed) && l.seed > 0 ? l.seed : 1000 + i; while (seen.has(seed)) seed++; seen.add(seed);
+    return { seed, target: l.target, on: l.on !== false, wave: LFO_WAVES[l.wave] ? l.wave : 'sine', mode: ['hz', 'beat', 'planet'].includes(l.mode) ? l.mode : 'hz',
+      sync: LFO_SYNC.includes(l.sync) ? l.sync : '1', planet: PLANETS.some(p => p[0] === l.planet) ? l.planet : 'Earth',
+      oct: Math.round(num(l.oct, -8, 16, 0)), uni: !!l.uni, phase: num(l.phase, 0, 359, 0), delay: num(l.delay, 0, 36000, 0), fade: num(l.fade, 0, 36000, 0) };
+  });
+  // their rate/amount parameters (older files kept them inside the LFO object)
+  registerLfoDefs(SESS.lfos);
+  SESS.lfos.forEach((l, i) => {
+    const [aid, rid] = lfoParamIds(l.seed), raw = rawLfos[i];
+    S.v[aid] = num(o.v[aid], -100, 100, num(raw.amount, -100, 100, 20));
+    S.v[rid] = num(o.v[rid], LFO_MIN_HZ, LFO_MAX_HZ, num(raw.rate, LFO_MIN_HZ, LFO_MAX_HZ, 0.1));
+  });
+  SESS.len = num(s.len, 5, 36000, 600); SESS.loop = !!s.loop; SESS.stretch = s.stretch !== false;
+  SESS.env = {};
+  for (const id in (s.env || {})) {
+    if (!PDEFS[id] || !Array.isArray(s.env[id])) continue;
+    SESS.env[id] = sortPts(s.env[id].filter(p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1]))
+      .map(p => { const q = [Math.max(0, +p[0]), clampP(PDEFS[id], +p[1])]; const c = +p[2]; if (Number.isFinite(c) && c) q.push(Math.max(-1, Math.min(1, c))); return q; }));
+  }
+  SESS.color = sortPts((Array.isArray(s.color) ? s.color : []).filter(p => Array.isArray(p) && Number.isFinite(+p[0]) && validRgb(p[1]))
+    .map(p => [Math.max(0, +p[0]), validRgb(p[1])]));
+  const lanes = (Array.isArray(s.lanes) ? s.lanes : []).filter(id => id === 'color' || SESS.env[id]);
+  for (const id in SESS.env) if (!lanes.includes(id)) lanes.push(id);
+  if (SESS.color.length && !lanes.includes('color')) lanes.push('color');
+  SESS.lanes = [...new Set(lanes)];
+  for (const id of SESS.lanes) if (id !== 'color' && !SESS.env[id]) SESS.env[id] = [];
+  SESS.pos = 0;
+  S.beatUnit = o.beatUnit === 'bpm' ? 'bpm' : 'hz';
+  // preset slots: replace only when the file has them (older files keep the current slots)
+  if (Array.isArray(o.presets)) PRESETS = emptySlots().map((d, i) => {
+    const p = o.presets[i];
+    if (!p || typeof p !== 'object') return d;
+    const name = typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 24) : d.name;
+    let pv = null;
+    if (p.v && typeof p.v === 'object') {
+      pv = {};
+      for (const id of MIX_IDS) if (typeof p.v[id] === 'number' && isFinite(p.v[id])) pv[id] = clampP(PDEFS[id], p.v[id]);
+    }
+    return { name, v: pv };
+  });
+  lastSlot = -1;
+}
+function applyAll() {
+  cancelMorph(); registerLfoDefs(SESS.lfos);
+  for (const id in PDEFS) showParam(id, S.v[id]);
+  showHyper(); $('thr').value = S.thr; $('style').value = S.style; showNoiseSwitches();
+  $('avOff').value = S.avOff; showAvOff(); showColor(S.color);
+  showLength(); $('loop').checked = SESS.loop; $('stretch').checked = SESS.stretch;
+  for (const id in LANES) { LANES[id].el.remove(); delete LANES[id]; }
+  for (const id of SESS.lanes) buildLane(id);
+  VIEW.t0 = 0; VIEW.t1 = SESS.len;
+  lfoDefsChanged(); rebuildLfos(); showBeatUnit();
+  showEmpty(); markAutomated(); redrawTimeline(); showSlots(); updateReadout(currentValues());
+  pushParams(); pushLfos(); pushSession(); pushTransport();
+  let emb = null; try { emb = REV.pending ? b64ToBytes(REV.pending) : null; } catch (e) {} REV.pending = null;
+  revRestore(emb);
+}
+$('saveBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(serialize(true), null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `binaural-session-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('loadBtn').onclick = () => $('loadFile').click();
+$('loadFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    if (SESS.playing) sessionStop();
+    deserialize(o); SESS.seq++; applyAll(); scheduleSave();
+    setStatus('Loaded session “' + f.name + '”');
+  } catch (err) { setStatus('Could not load: ' + err.message, true); }
+});
+$('clearBtn').onclick = () => {
+  if (!SESS.lanes.length) return;
+  if (!confirm('Remove all envelopes? (Fader values stay as they are.)')) return;
+  SESS.env = {}; SESS.color = []; SESS.lanes = [];
+  for (const id in LANES) { LANES[id].el.remove(); delete LANES[id]; }
+  commit(); showEmpty();
+};
+
+// ================= Export: offline render to WAV / MP4 =================
+// The SAME engine code renders the session offline (faster than real time), so the export sounds
+// exactly like live playback, and the flicker frames are computed from the engine's own beat phase.
+
+// ==MP4== Minimal MP4 (ISO BMFF) writer: one video + one audio track, moov at the end.
+const Mp4 = (() => {
+  const enc = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  const cat = parts => { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
+  const u8 = (...a) => Uint8Array.from(a);
+  const u16 = n => u8(n >> 8 & 255, n & 255);
+  const u32 = n => u8(n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255);
+  const zeros = n => new Uint8Array(n);
+  const box = (type, ...parts) => { const body = cat(parts); return cat([u32(body.length + 8), enc(type), body]); };
+  const full = (type, v, flags, ...parts) => box(type, u8(v, flags >> 16 & 255, flags >> 8 & 255, flags & 255), ...parts);
+  const desc = (tag, body) => cat([u8(tag, body.length), body]);
+  const MATRIX = cat([0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].map(u32));
+  const table = (type, n, size, fill) => {
+    const b = new Uint8Array(16 + n * size), dv = new DataView(b.buffer);
+    dv.setUint32(0, b.length); b.set(enc(type), 4); dv.setUint32(12, n);
+    for (let i = 0; i < n; i++) fill(dv, 16 + i * size, i);
+    return b;
+  };
+  const toU8 = d => d ? (d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength))) : null;
+  const visual = (fourcc, w, h, child) => box(fourcc, zeros(6), u16(1), zeros(16), u16(w), u16(h), u32(0x480000), u32(0x480000), u32(0), u16(1), zeros(32), u16(0x18), u16(0xffff), child);
+  const audio = (fourcc, ch, sr, child) => box(fourcc, zeros(6), u16(1), zeros(8), u16(ch), u16(16), zeros(4), u32(sr * 65536), child);
+  const entries = {
+    avc: (w, h, d) => visual('avc1', w, h, box('avcC', toU8(d))),
+    vp9: (w, h) => visual('vp09', w, h, full('vpcC', 1, 0, u8(0, 41, (8 << 4) | (1 << 1), 1, 1, 1), u16(0))),
+    aac: (ch, sr, d, br) => audio('mp4a', ch, sr, full('esds', 0, 0, desc(3, cat([u16(2), u8(0),
+      desc(4, cat([u8(0x40, 0x15, 0, 0, 0), u32(br), u32(br), desc(5, toU8(d) || u8(0x11, 0x90))])), desc(6, u8(2))])))),
+    opus: (ch, sr, preSkip) => audio('Opus', ch, sr, box('dOps', u8(0, ch), u16(preSkip), u32(sr), u16(0), u8(0))),
+  };
+  function trak(t, id, movieTs) {
+    const s = t.samples, n = s.length / 4;
+    let dur = 0; for (let i = 0; i < n; i++) dur += s[i * 4 + 2];
+    const runs = [];
+    for (let i = 0; i < n; i++) { const d = s[i * 4 + 2], r = runs[runs.length - 1]; if (r && r[1] === d) r[0]++; else runs.push([1, d]); }
+    const stts = table('stts', runs.length, 8, (dv, o, i) => { dv.setUint32(o, runs[i][0]); dv.setUint32(o + 4, runs[i][1]); });
+    const stsc = table('stsc', 1, 12, (dv, o) => { dv.setUint32(o, 1); dv.setUint32(o + 4, 1); dv.setUint32(o + 8, 1); });
+    const stco = table('stco', n, 4, (dv, o, i) => dv.setUint32(o, s[i * 4]));
+    const stsz = new Uint8Array(20 + 4 * n), dz = new DataView(stsz.buffer);
+    dz.setUint32(0, stsz.length); stsz.set(enc('stsz'), 4); dz.setUint32(16, n);
+    for (let i = 0; i < n; i++) dz.setUint32(20 + 4 * i, s[i * 4 + 1]);
+    const isV = t.kind === 'video', keys = [];
+    for (let i = 0; i < n; i++) if (s[i * 4 + 3]) keys.push(i + 1);
+    const stss = isV && keys.length < n ? table('stss', keys.length, 4, (dv, o, i) => dv.setUint32(o, keys[i])) : zeros(0);
+    const stbl = box('stbl', full('stsd', 0, 0, u32(1), t.entry), stts, stss, stsc, stsz, stco);
+    const minf = box('minf', isV ? full('vmhd', 0, 1, zeros(8)) : full('smhd', 0, 0, zeros(4)),
+      box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+    const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(t.timescale), u32(dur), u16(0x55c4), u16(0)),
+      full('hdlr', 0, 0, u32(0), enc(isV ? 'vide' : 'soun'), zeros(12), enc(isV ? 'VideoHandler\0' : 'SoundHandler\0')), minf);
+    const mt = t.mediaTime || 0, movieDur = Math.round(Math.max(0, dur - mt) / t.timescale * movieTs);
+    const tkhd = full('tkhd', 0, 3, u32(0), u32(0), u32(id), u32(0), u32(movieDur), zeros(8), u16(0), u16(0), u16(isV ? 0 : 0x100), u16(0), MATRIX,
+      u32((t.width || 0) * 65536), u32((t.height || 0) * 65536));
+    // edit list: skip the codec's priming samples so audio lines up with the video exactly
+    const edts = mt ? box('edts', full('elst', 0, 0, u32(1), u32(movieDur), u32(mt), u16(1), u16(0))) : zeros(0);
+    return { box: box('trak', tkhd, edts, mdia), movieDur };
+  }
+  class Writer {
+    constructor(target) {
+      this.target = target; this.pos = 0; this.tracks = {};
+      this.write(box('ftyp', enc('isom'), u32(0x200), enc('isom'), enc('iso2'), enc('avc1'), enc('mp41')));
+      this.mdatPos = this.pos;
+      this.write(cat([u32(0), enc('mdat')]));
+    }
+    write(d) { this.target.write(d); this.pos += d.length; }
+    addTrack(key, t) { t.samples = []; this.tracks[key] = t; return t; }
+    addSample(t, data, duration, key) { t.samples.push(this.pos, data.length, duration, key ? 1 : 0); this.write(data); }
+    async finish() {
+      const mdatSize = this.pos - this.mdatPos;
+      if (mdatSize > 0xffffffff) throw new Error('video larger than 4 GB');
+      const traks = []; let id = 1, movieDur = 0;
+      for (const key of ['video', 'audio']) {
+        const t = this.tracks[key]; if (!t || !t.samples.length) continue;
+        const r = trak(t, id++, 1000); traks.push(r.box); movieDur = Math.max(movieDur, r.movieDur);
+      }
+      const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(movieDur), u32(0x10000), u16(0x100), zeros(10), MATRIX, zeros(24), u32(id));
+      this.write(box('moov', mvhd, ...traks));
+      this.target.writeAt(this.mdatPos, u32(mdatSize));
+    }
+  }
+  return { Writer, entries, toU8 };
+})();
+// ==/MP4==
+
+// Output targets: a file chosen up front (streamed to disk), or memory + download.
+async function fileTarget(handle) {
+  const w = await handle.createWritable();
+  let p = Promise.resolve(), err = null, queued = 0;
+  const q = f => { p = p.then(f).catch(e => { err = err || e; }); };
+  return {
+    write(d) { queued += d.length; q(async () => { await w.write(d); queued -= d.length; }); },
+    writeAt(pos, d) { q(() => w.write({ type: 'write', position: pos, data: d })); },
+    async drain() { if (queued > 16e6) await p; if (err) throw err; },
+    async close() { await p; if (err) throw err; await w.close(); return null; },
+    async abort() { try { await p; await w.abort(); } catch (e) {} },
+  };
+}
+function memoryTarget() {
+  const chunks = [];
+  return {
+    write(d) { chunks.push(d); },
+    writeAt(pos, d) { let o = 0; for (const c of chunks) { if (o === pos) { c.set(d, 0); return; } o += c.length; } },
+    async drain() {}, async close() { return new Blob(chunks); }, async abort() { chunks.length = 0; },
+  };
+}
+async function pickTarget(name, mime, ext) {
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase() + ' file', accept: { [mime]: ['.' + ext] } }] });
+      return await fileTarget(h);
+    } catch (e) { if (e.name === 'AbortError') return null; console.warn('Save dialog unavailable, using download:', e); }
+  }
+  return memoryTarget();
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+function makeDspFactory() {
+  return new Function('sampleRate', `
+    let currentTime = 0; const classes = {};
+    class AudioWorkletProcessor { constructor() { this.port = { postMessage() {}, onmessage: null }; } }
+    function registerProcessor(name, c) { classes[name] = c; }
+    const Cls = () => classes['binaural-bank'];
+    ${coreSrc}
+    ${wkSrc}
+    return { make: () => new (Cls())(), setTime: t => { currentTime = t; } };`);
+}
+function audioEnv() {
+  const env = {};
+  for (const id in SESS.env) if (!PDEFS[id].visual && SESS.env[id].length) env[id] = SESS.env[id].map(p => p.slice());
+  return env;
+}
+// Visual state of the flicker at session time ts, given the beat phase/frequency from the engine.
+function flickerLevel(ts, phase, beat, lt, B, lrep) {
+  let inten = SESS.env.intensity && SESS.env.intensity.length ? evalEnv(PDEFS.intensity, SESS.env.intensity, ts) : S.v.intensity;
+  let ph = SESS.env.phaseOff && SESS.env.phaseOff.length ? evalEnv(PDEFS.phaseOff, SESS.env.phaseOff, ts) : S.v.phaseOff;
+  if (SESS.lfos.length && lrep) { inten = lfoVisual('intensity', inten, lrep, 0, lt, B); ph = lfoVisual('phaseOff', ph, lrep, 0, lt, B); }
+  const rgb = SESS.color.length ? evalColor(ts) : S.color;
+  let a;
+  if (beat > FLICKER_MAX) a = 0.5;
+  else { const x = Math.cos(2 * Math.PI * (phase + ph / 360)); a = S.style === 'sin' ? 0.5 + 0.5 * x : (x >= 0 ? 1 : 0); }
+  return { a: a * inten / 100, rgb };
+}
+
+const CANCELLED = new Error('cancelled');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Reverb for an export at SR: null when the reverb is off for the whole session or has no IR.
+async function exportPlan(SR) {
+  const ir = revActive() ? await buildIR(SR) : null;
+  if (!ir) return { rv: null, tailS: 0 };
+  const preS = Math.round(S.rev.pre / 1000 * SR), H = ir.length + preS;
+  return { rv: { ir, preS, H }, tailS: S.rev.tail ? H : 0 };
+}
+// Convolution of the send in batches. Output sample t depends on input [t − H, t] (H = IR + pre-delay),
+// so each batch renders [last H input samples | batch] offline with the same DelayNode + ConvolverNode
+// as live and keeps only the batch part: exact, and memory stays bounded.
+function makeChunkConvolver({ ir, preS, H }, SR) {
+  let hL = new Float32Array(H), hR = new Float32Array(H);
+  const silent = a => { for (let i = 0; i < a.length; i++) if (a[i] !== 0) return false; return true; };
+  const shift = (h, x) => { const n = x.length, o = new Float32Array(H); if (n >= H) o.set(x.subarray(n - H)); else { o.set(h.subarray(n)); o.set(x, H - n); } return o; };
+  return async (sL, sR) => {
+    const n = sL.length;
+    if (silent(hL) && silent(hR) && silent(sL) && silent(sR)) { hL = shift(hL, sL); hR = shift(hR, sR); return [new Float32Array(n), new Float32Array(n)]; }
+    const N = H + n, oc = new OfflineAudioContext(2, N, SR), buf = oc.createBuffer(2, N, SR);
+    buf.getChannelData(0).set(hL); buf.getChannelData(0).set(sL, H);
+    buf.getChannelData(1).set(hR); buf.getChannelData(1).set(sR, H);
+    const src = oc.createBufferSource(); src.buffer = buf;
+    const dl = oc.createDelay(Math.max(1, preS / SR + 0.01)); dl.delayTime.value = preS / SR;
+    const cv = oc.createConvolver(); cv.normalize = true; cv.buffer = ir;
+    src.connect(dl); dl.connect(cv); cv.connect(oc.destination); src.start(0);
+    const out = await oc.startRendering();
+    hL = shift(hL, sL); hR = shift(hR, sR);
+    return [out.getChannelData(0).slice(H), out.getChannelData(1).slice(H)];
+  };
+}
+// Renders [warn s of silence] + the whole session (+ reverb tail) in 1-second chunks. onChunk(L, R, frames)
+// receives the final audio (dry + reverb, through the output knee) and, if fps is set, the video frames
+// inside that chunk with their beat phase (tail frames are marked).
+async function renderSession({ SR, warn, fps, onChunk, job, plan }) {
+  plan = plan || await exportPlan(SR);
+  const dsp = makeDspFactory()(SR), proc = dsp.make();
+  const send = m => proc.onMsg(JSON.parse(JSON.stringify(m)));
+  send({ type: 'params', values: staticValues() });
+  send({ type: 'lfos', list: SESS.lfos });
+  send({ type: 'session', env: audioEnv(), len: SESS.len, loop: false });
+  send({ type: 'transport', playing: true, t: 0, seq: 1 });
+  const warnS = Math.round(warn * SR), endS = warnS + Math.round(SESS.len * SR), total = endS + plan.tailS;
+  const nFrames = fps ? Math.round(total / SR * fps) : 0;
+  const BLK = 128, conv = plan.rv ? makeChunkConvolver(plan.rv, SR) : null;
+  const visLfo = SESS.lfos.some(l => l.on && PDEFS[l.target] && PDEFS[l.target].visual);
+  const BATCH = plan.rv ? Math.min(30 * SR, Math.max(SR, 4 * plan.rv.H)) : 0;
+  let frame = 0, lastYield = performance.now(), queue = [], queued = 0, doneS = 0;
+  const t0 = performance.now();
+  const deliver = async c => {
+    for (let i = 0; i < c.L.length; i++) { c.L[i] = outKnee(c.L[i]); c.R[i] = outKnee(c.R[i]); }
+    await onChunk(c.L, c.R, c.frames, c.s0);
+    doneS += c.L.length;
+    const done = doneS / total, el = (performance.now() - t0) / 1000;
+    job.progress(done, el / done * (1 - done));
+    if (job.cancel) throw CANCELLED;
+  };
+  const flush = async () => {
+    if (!queue.length) return;
+    const sl = new Float32Array(queued), sr = new Float32Array(queued);
+    let o = 0; for (const c of queue) { sl.set(c.SL, o); sr.set(c.SR, o); o += c.L.length; }
+    const [wl, wr] = await conv(sl, sr);
+    o = 0;
+    for (const c of queue) {
+      for (let i = 0; i < c.L.length; i++) { c.L[i] += wl[o + i]; c.R[i] += wr[o + i]; }
+      o += c.L.length;
+      await deliver(c);
+    }
+    queue = []; queued = 0;
+  };
+  for (let s0 = 0; s0 < total; s0 += SR) {
+    const n = Math.min(SR, total - s0), frames = [];
+    const c = { L: new Float32Array(n), R: new Float32Array(n), SL: conv ? new Float32Array(n) : null, SR: conv ? new Float32Array(n) : null, frames, s0 };
+    const sink = conv ? null : [new Float32Array(BLK), new Float32Array(BLK)];
+    for (let o = 0; o < n;) {
+      const s = s0 + o, bound = s < warnS ? warnS : s < endS ? endS : total, m = Math.min(BLK, n - o, bound - s);
+      if (s >= warnS && s < endS) {
+        const Lb = c.L.subarray(o, o + m), Rb = c.R.subarray(o, o + m);
+        proc.process([], [[Lb, Rb], conv ? [c.SL.subarray(o, o + m), c.SR.subarray(o, o + m)] : [sink[0].subarray(0, m), sink[1].subarray(0, m)]]);
+      }
+      if (fps) {
+        const tEnd = (s + m) / SR;
+        while (frame < nFrames && frame / fps < tEnd) {
+          const tf = frame / fps;
+          const back = tEnd - tf;
+          frames.push({ i: frame, t: tf, warn: tf < warn, tail: tf * SR >= endS, phase: proc.beatPhase - proc.beat * back, beat: proc.beat,
+            lfoT: proc.lfoT - back, B: proc.cyc + proc.beatPhase - proc.beat * back, lfo: visLfo ? proc.lfoReport(back) : null });
+          frame++;
+        }
+      }
+      o += m;
+    }
+    if (!conv) await deliver(c);
+    else { queue.push(c); queued += n; if (queued >= BATCH || s0 + n >= total) await flush(); }
+    if (performance.now() - lastYield > 40) { await sleep(0); lastYield = performance.now(); }
+  }
+}
+
+async function exportWav(target, job) {
+  const SR = 48000, bits = +$('wavBits').value, B = bits / 8, plan = await exportPlan(SR), total = Math.round(SESS.len * SR) + plan.tailS;
+  const dataLen = total * 2 * B, h = new DataView(new ArrayBuffer(44));
+  const str = (o, s) => { for (let i = 0; i < 4; i++) h.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); h.setUint32(4, 36 + dataLen, true); str(8, 'WAVE'); str(12, 'fmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true); h.setUint32(24, SR, true);
+  h.setUint32(28, SR * 2 * B, true); h.setUint16(32, 2 * B, true); h.setUint16(34, bits, true);
+  str(36, 'data'); h.setUint32(40, dataLen, true);
+  target.write(new Uint8Array(h.buffer));
+  const max = bits === 24 ? 8388607 : 32767;
+  await renderSession({ SR, warn: 0, fps: 0, job, plan, onChunk: async (L, R) => {
+    const out = new Uint8Array(L.length * 2 * B);
+    let o = 0;
+    for (let i = 0; i < L.length; i++) for (const x of [L[i], R[i]]) {
+      const v = Math.round(Math.max(-1, Math.min(1, x)) * max);
+      out[o++] = v & 255; out[o++] = v >> 8 & 255; if (B === 3) out[o++] = v >> 16 & 255;
+    }
+    target.write(out);
+    await target.drain();
+  } });
+}
+
+async function pickCodecs(W, H, fps) {
+  if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') return {};
+  const br = W >= 1900 ? 4e6 : W >= 1200 ? 2.5e6 : 1.2e6;
+  let v = null, a = null;
+  for (const codec of ['avc1.64002a', 'avc1.4d002a', 'avc1.42002a', 'vp09.00.41.08']) {
+    const cfg = { codec, width: W, height: H, bitrate: br, framerate: fps, ...(codec.startsWith('avc') ? { avc: { format: 'avc' } } : {}) };
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) { v = cfg; break; } } catch (e) {}
+  }
+  for (const cfg of [{ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 256000 },
+                     { codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 256000 }]) {
+    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) { a = cfg; break; } } catch (e) {}
+  }
+  return { v, a };
+}
+
+async function exportVideo(target, job, W, H, codecs) {
+  const SR = 48000, fps = 60, VTS = fps * 1000, warn = $('expWarn').checked ? 5 : 0;
+  const mp4 = new Mp4.Writer(target);
+  let vT = null, aT = null, encErr = null;
+  const isAvc = codecs.v.codec.startsWith('avc'), isAac = codecs.a.codec === 'mp4a.40.2';
+  const venc = new VideoEncoder({
+    output: (chunk, meta) => {
+      if (!vT) vT = mp4.addTrack('video', { kind: 'video', timescale: VTS, width: W, height: H,
+        entry: isAvc ? Mp4.entries.avc(W, H, meta && meta.decoderConfig && meta.decoderConfig.description) : Mp4.entries.vp9(W, H) });
+      const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+      mp4.addSample(vT, d, Math.round((chunk.duration || 1e6 / fps) * VTS / 1e6), chunk.type === 'key');
+    },
+    error: e => { encErr = e; },
+  });
+  venc.configure(codecs.v);
+  const aenc = new AudioEncoder({
+    output: (chunk, meta) => {
+      if (!aT) {
+        const desc = meta && meta.decoderConfig && meta.decoderConfig.description;
+        let entry, mediaTime;
+        if (isAac) { entry = Mp4.entries.aac(2, SR, desc, codecs.a.bitrate); mediaTime = 2112; }   // standard AAC priming
+        else {
+          const d = Mp4.toU8(desc);                // OpusHead, if the encoder provides one
+          const preSkip = d && d.length >= 12 ? d[10] | d[11] << 8 : 312;
+          entry = Mp4.entries.opus(2, SR, preSkip); mediaTime = preSkip;
+        }
+        aT = mp4.addTrack('audio', { kind: 'audio', timescale: SR, entry, mediaTime });
+      }
+      const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+      mp4.addSample(aT, d, Math.round((chunk.duration || (isAac ? 1024 : 960) * 1e6 / SR) * SR / 1e6), true);
+    },
+    error: e => { encErr = e; },
+  });
+  aenc.configure(codecs.a);
+
+  const cv = new OffscreenCanvas(W, H), g = cv.getContext('2d', { alpha: false });
+  const drawWarning = () => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const u = H / 20;
+    g.font = `700 ${Math.round(u * 1.4)}px system-ui, sans-serif`; g.fillText('PHOTOSENSITIVITY WARNING', W / 2, H / 2 - u * 2);
+    g.font = `${Math.round(u * 0.8)}px system-ui, sans-serif`;
+    g.fillText('This video contains flashing light that may trigger seizures', W / 2, H / 2);
+    g.fillText('in people with photosensitive epilepsy. Viewer discretion is advised.', W / 2, H / 2 + u * 1.2);
+    g.fillText('Best experienced with headphones.', W / 2, H / 2 + u * 3);
+  };
+  const waitQueue = async enc => { while (enc.encodeQueueSize > 12) { await sleep(1); if (encErr) throw encErr; } };
+  await renderSession({ SR, warn, fps, job, onChunk: async (L, R, frames, s0) => {
+    if (encErr) throw encErr;
+    const pl = new Float32Array(L.length * 2); pl.set(L, 0); pl.set(R, L.length);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: L.length, numberOfChannels: 2, timestamp: Math.round(s0 / SR * 1e6), data: pl });
+    aenc.encode(ad); ad.close();
+    for (const f of frames) {
+      if (f.warn) drawWarning();
+      else if (f.tail) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
+      else { const { a, rgb } = flickerLevel(f.t - warn, f.phase, f.beat, f.lfoT, f.B, f.lfo); g.fillStyle = `rgb(${Math.round(rgb[0] * a)},${Math.round(rgb[1] * a)},${Math.round(rgb[2] * a)})`; g.fillRect(0, 0, W, H); }
+      const vf = new VideoFrame(cv, { timestamp: Math.round(f.i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      venc.encode(vf, { keyFrame: f.i % (fps * 2) === 0 }); vf.close();
+      await waitQueue(venc);
+    }
+    await waitQueue(aenc);
+    await target.drain();
+  } });
+  await venc.flush(); await aenc.flush();
+  venc.close(); aenc.close();
+  if (encErr) throw encErr;
+  await mp4.finish();
+}
+
+let exportJob = null;
+async function runExport(kind) {
+  if (exportJob) return;
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
+  let W = 0, H = 0, codecs = null;
+  if (kind === 'video') {
+    [W, H] = $('vidRes').value.split('x').map(Number);
+    codecs = await pickCodecs(W, H, 60);
+    if (!codecs.v || !codecs.a) { setExportText('This browser cannot encode video here. Use a current Google Chrome.', true); return; }
+  }
+  const name = `binaural-session-${stamp}.${kind === 'video' ? 'mp4' : 'wav'}`;
+  const target = await pickTarget(name, kind === 'video' ? 'video/mp4' : 'audio/wav', kind === 'video' ? 'mp4' : 'wav');
+  if (!target) return;
+  if (SESS.playing) sessionStop();
+  const job = exportJob = { cancel: false, progress: (f, eta) => {
+    $('expBar').value = f;
+    setExportText(`${kind === 'video' ? 'Rendering video' : 'Rendering audio'}… ${Math.round(f * 100)} %` + (f > 0.02 ? ` · about ${fmtTime(Math.max(0, eta))} left` : ''));
+  } };
+  $('expProg').hidden = false; $('expWav').disabled = $('expVid').disabled = true;
+  try {
+    if (kind === 'video') await exportVideo(target, job, W, H, codecs);
+    else await exportWav(target, job);
+    setExportText('Finishing…');
+    const blob = await target.close();
+    if (blob) downloadBlob(blob, name);
+    const note = kind === 'video' && (!codecs.v.codec.startsWith('avc') || codecs.a.codec !== 'mp4a.40.2')
+      ? ` (${codecs.v.codec.startsWith('avc') ? 'H.264' : 'VP9'} + ${codecs.a.codec === 'opus' ? 'Opus' : 'AAC'}: QuickTime may not play this; VLC and browsers do)` : '';
+    setExportText(`Done: ${name}${blob ? ' (downloaded)' : ' (saved)'}${note}`);
+  } catch (e) {
+    await target.abort();
+    setExportText(e === CANCELLED ? 'Export cancelled.' : 'Export failed: ' + (e && e.message || e), e !== CANCELLED);
+    if (e !== CANCELLED) console.error(e);
+  } finally {
+    exportJob = null; $('expWav').disabled = $('expVid').disabled = false; $('expBar').value = 0;
+  }
+}
+function setExportText(t, err) { $('expProg').hidden = false; const el = $('expText'); el.textContent = t; el.classList.toggle('err', !!err); }
+$('expWav').onclick = () => runExport('wav');
+$('expVid').onclick = () => runExport('video');
+$('expCancel').onclick = () => { if (exportJob) exportJob.cancel = true; else $('expProg').hidden = true; };
+
+// ================= MIDI =================
+const MIDI_SWITCHES = { _hyper: 'HyperHarmonic on/off (≥ 64 = on)', _flicker: 'Flicker on/off (≥ 64 = on)', _play: 'Play / stop session (press)', _rewind: 'Session back to start (press)' };
+for (let i = 1; i <= NSLOTS; i++) MIDI_SWITCHES['_preset' + i] = `Recall preset slot ${i} (press)`;
+const MIDI_TARGETS = ['beat', 'base', 'rise', 'xfade', 'master', 'tilt', 'morph', 'noiseLvl', 'noiseWidth', 'noisePan', 'noiseAP', 'noiseAPph', 'noiseHP', 'noiseLP', 'noiseQ', 'noiseAM', 'noiseAMst', 'noiseAMph', 'revMix', 'intensity', 'phaseOff', ...Array.from({ length: NH }, (_, i) => 'h' + (i + 1)), ...Object.keys(MIDI_SWITCHES)];
+// the static targets + the rate/amount parameters of the current LFOs
+const midiTargets = () => [...MIDI_TARGETS.filter(id => !(id in MIDI_SWITCHES)), ...SESS.lfos.flatMap(l => lfoParamIds(l.seed)).filter(id => PDEFS[id]), ...Object.keys(MIDI_SWITCHES)];
+let midiBuilt = false;
+const MIDI_KEY = 'binaural-visual-midi';
+const MIDI = { enabled: false, inputName: '', channel: 0, map: {}, access: null, input: null, learn: null, last: {}, rows: {} };
+const midiDef = id => PDEFS[id];
+function midiEntry(id) {
+  if (!MIDI.map[id]) MIDI.map[id] = PDEFS[id] ? { cc: null, min: PDEFS[id].min, max: PDEFS[id].max } : { cc: null };
+  return MIDI.map[id];
+}
+function saveMidi() { try { localStorage.setItem(MIDI_KEY, JSON.stringify({ enabled: MIDI.enabled, inputName: MIDI.inputName, channel: MIDI.channel, map: MIDI.map })); } catch (e) {} }
+function loadMidi() {
+  try {
+    const o = JSON.parse(localStorage.getItem(MIDI_KEY) || 'null'); if (!o) return;
+    MIDI.enabled = !!o.enabled; MIDI.inputName = String(o.inputName || ''); MIDI.channel = Math.min(16, Math.max(0, +o.channel || 0));
+    for (const id of [...new Set([...midiTargets(), ...Object.keys(o.map || {}).filter(k => /^lfo\d+_(amt|rate)$/.test(k))])]) {
+      const m = o.map && o.map[id]; if (!m) continue;
+      const e = midiEntry(id);
+      e.cc = Number.isInteger(m.cc) && m.cc >= 0 && m.cc <= 127 ? m.cc : null;
+      if (PDEFS[id]) { if (Number.isFinite(m.min)) e.min = clampP(PDEFS[id], m.min); if (Number.isFinite(m.max)) e.max = clampP(PDEFS[id], m.max); }
+      else if (/^lfo\d+_amt$/.test(id)) { e.min = Number.isFinite(m.min) ? m.min : -100; e.max = Number.isFinite(m.max) ? m.max : 100; }
+      else if (/^lfo\d+_rate$/.test(id)) { e.min = Number.isFinite(m.min) ? m.min : LFO_MIN_HZ; e.max = Number.isFinite(m.max) ? m.max : LFO_MAX_HZ; }
+    }
+  } catch (e) {}
+}
+function buildMidiTable() {
+  const tb = $('midiTable').querySelector('tbody');
+  tb.innerHTML = ''; MIDI.rows = {}; midiBuilt = true;
+  for (const id of midiTargets()) {
+    const tr = document.createElement('tr'), def = PDEFS[id];
+    tr.innerHTML = `<td></td><td><input type="number" class="short" min="0" max="127" step="1" placeholder="–"></td><td><button class="ghost small">Learn</button></td>`
+      + (def ? `<td><input type="number" class="short" step="any"></td><td><input type="number" class="short" step="any"></td><td class="unitcell"></td>` : '<td colspan="3"></td>');
+    tr.cells[0].textContent = def ? def.label : MIDI_SWITCHES[id];
+    if (def) tr.cells[5].textContent = def.fader || def.db ? 'fader 0–100' : def.unit;
+    const [ccIn, minIn, maxIn] = tr.querySelectorAll('input'), learnBtn = tr.querySelector('button');
+    ccIn.addEventListener('change', () => {
+      const v = ccIn.value === '' ? null : Math.round(+ccIn.value);
+      midiEntry(id).cc = Number.isInteger(v) && v >= 0 && v <= 127 ? v : null;
+      showMidiRow(id); saveMidi();
+    });
+    learnBtn.onclick = () => { MIDI.learn = MIDI.learn === id ? null : id; showMidiLearn(); };
+    if (def) for (const [inp, key] of [[minIn, 'min'], [maxIn, 'max']]) inp.addEventListener('change', () => {
+      const v = parseFloat(inp.value); if (Number.isFinite(v)) midiEntry(id)[key] = clampP(def, v);
+      showMidiRow(id); saveMidi();
+    });
+    MIDI.rows[id] = { tr, ccIn, minIn, maxIn, learnBtn };
+    tb.appendChild(tr);
+    showMidiRow(id);
+  }
+  showMidiCount();
+}
+function showMidiRow(id) {
+  const r = MIDI.rows[id], m = MIDI.map[id], def = PDEFS[id];
+  if (!r) { showMidiCount(); return; }
+  r.ccIn.value = m && m.cc !== null && m.cc !== undefined ? m.cc : '';
+  if (def) { r.minIn.value = +fmt(m ? m.min : def.min, def.dec + 1); r.maxIn.value = +fmt(m ? m.max : def.max, def.dec + 1); }
+  r.tr.classList.toggle('mapped', !!(m && m.cc !== null && m.cc !== undefined));
+  showMidiCount();
+}
+function showMidiCount() { const n = Object.entries(MIDI.map).filter(([id, m]) => m.cc !== null && m.cc !== undefined && (PDEFS[id] || id in MIDI_SWITCHES)).length; $('midiCount').textContent = n ? `(${n} assigned)` : ''; }
+function showMidiLearn() {
+  for (const id in MIDI.rows) { const b = MIDI.rows[id].learnBtn; b.textContent = MIDI.learn === id ? 'Move a control…' : 'Learn'; b.classList.toggle('on', MIDI.learn === id); }
+  if (MIDI.learn) $('midiDetails').open = true;
+}
+function onMidi(e) {
+  const [st, d1, d2] = e.data;
+  if ((st & 0xF0) !== 0xB0) return;                // control change only
+  const ch = (st & 15) + 1;
+  if (MIDI.channel && ch !== MIDI.channel) return;
+  $('midiMon').textContent = `last: ch ${ch} · CC ${d1} = ${d2}`;
+  if (MIDI.learn) {
+    for (const id in MIDI.map) if (MIDI.map[id].cc === d1) { MIDI.map[id].cc = null; showMidiRow(id); }   // one control → one target
+    midiEntry(MIDI.learn).cc = d1; showMidiRow(MIDI.learn);
+    MIDI.learn = null; showMidiLearn(); saveMidi();
+    return;
+  }
+  for (const id in MIDI.map) if (MIDI.map[id].cc === d1 && (PDEFS[id] || id in MIDI_SWITCHES)) applyMidi(id, MIDI.map[id], d2);
+}
+function applyMidi(id, m, val) {
+  const prev = MIDI.last[id] || 0; MIDI.last[id] = val;
+  const press = val >= 64 && prev < 64;
+  if (id === '_hyper') { const on = val >= 64; if (on !== S.hyper) { S.hyper = on; showHyper(); onStaticChange(); } return; }
+  if (id === '_flicker') { setFlicker(val >= 64); return; }
+  if (id.startsWith('_preset')) { if (press) recallSlot(+id.slice(7) - 1); return; }
+  if (id === '_play' || id === '_rewind') {
+    if (!press) return;
+    if (!ctx) { setStatus('Click “Start audio” once with the mouse; after that MIDI can control the session.', true); return; }
+    if (id === '_rewind') seek(0); else SESS.playing ? sessionStop() : sessionPlay();
+    return;
+  }
+  const def = PDEFS[id], n = val / 127, lo = m.min, hi = m.max;
+  setParam(id, def.log && lo > 0 && hi > 0 ? lo * Math.pow(hi / lo, n) : lo + (hi - lo) * n);
+}
+async function enableMidi() {
+  if (!navigator.requestMIDIAccess) { $('midiMon').textContent = 'Web MIDI is not available in this browser (use Chrome).'; return; }
+  try { MIDI.access = await navigator.requestMIDIAccess({ sysex: false }); }
+  catch (e) {
+    $('midiMon').textContent = 'MIDI access refused: ' + e.message + (location.protocol === 'file:' ? ' (if this keeps happening, open the page via http://localhost)' : '');
+    MIDI.enabled = false; saveMidi(); return;
+  }
+  MIDI.enabled = true; saveMidi();
+  $('midiBtn').textContent = 'MIDI on'; $('midiBtn').classList.add('on');
+  MIDI.access.onstatechange = listMidiInputs;
+  listMidiInputs();
+}
+function listMidiInputs() {
+  const sel = $('midiIn'), inputs = [...MIDI.access.inputs.values()];
+  sel.innerHTML = '';
+  const none = document.createElement('option'); none.value = ''; none.textContent = inputs.length ? '— choose input —' : 'No MIDI inputs found'; sel.appendChild(none);
+  for (const i of inputs) { const o = document.createElement('option'); o.value = i.id; o.textContent = i.name; sel.appendChild(o); }
+  sel.disabled = false;
+  const pick = inputs.find(i => MIDI.input && i.id === MIDI.input.id) || inputs.find(i => i.name === MIDI.inputName) || null;
+  sel.value = pick ? pick.id : '';
+  selectMidiInput(pick);
+}
+function selectMidiInput(inp) {
+  if (MIDI.input && MIDI.input !== inp) MIDI.input.onmidimessage = null;
+  MIDI.input = inp;
+  if (inp) { inp.onmidimessage = onMidi; MIDI.inputName = inp.name; $('midiMon').textContent = 'listening to ' + inp.name; }
+}
+$('midiBtn').onclick = () => { if (!MIDI.access) enableMidi(); };
+$('midiIn').addEventListener('change', () => { selectMidiInput(MIDI.access ? MIDI.access.inputs.get($('midiIn').value) || null : null); saveMidi(); });
+$('midiCh').addEventListener('change', () => { MIDI.channel = +$('midiCh').value; saveMidi(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && MIDI.learn) { MIDI.learn = null; showMidiLearn(); } });
+(() => {
+  const ch = $('midiCh');
+  for (let i = 0; i <= 16; i++) { const o = document.createElement('option'); o.value = i; o.textContent = i ? 'Channel ' + i : 'Any channel'; ch.appendChild(o); }
+})();
+
+// ================= Flicker & frame loop =================
+const overlay = $('fullscreenOverlay');
+let flickerOn = true, inFullscreen = false, painted = false;
+let lastTs = 0, frameDur = 1000 / 60, lastSlow = 0, wasPlaying = false;
+
+function setFlicker(on) { flickerOn = on; $('flickerBtn').textContent = flickerOn ? '◐ Flicker: ON' : '○ Flicker: OFF'; }
+$('flickerBtn').onclick = () => setFlicker(!flickerOn);
+$('fsBtn').onclick = () => { overlay.style.display = 'block'; overlay.requestFullscreen?.().catch(() => {}); inFullscreen = true; $('stopFsBtn').hidden = false; };
+$('stopFsBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); leaveFullscreen(); };
+function leaveFullscreen() { inFullscreen = false; overlay.style.display = 'none'; $('stopFsBtn').hidden = true; resetPaint(); }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && inFullscreen) leaveFullscreen(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && inFullscreen) { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); leaveFullscreen(); } });
+function resetPaint() { overlay.style.background = '#000'; document.body.style.background = ''; painted = false; }
+function paint(a, rgb) {
+  const col = `rgb(${Math.round(rgb[0] * a)},${Math.round(rgb[1] * a)},${Math.round(rgb[2] * a)})`;
+  if (inFullscreen) overlay.style.background = col; else document.body.style.background = col;
+  painted = true;
+}
+
+function frame(ts) {
+  if (lastTs) { const d = ts - lastTs; if (d > 4 && d < 50) frameDur += (d - frameDur) * 0.05; }
+  lastTs = ts;
+  const running = ctx && ctx.state === 'running' && reports.length > 0;
+  // the state for the moment this frame is actually on screen (+ AV correction)
+  const st = running ? stateAt(ts + frameDur - S.avOff) : null;
+  if (st && st.r.seq === SESS.seq) {
+    SESS.pos = st.sessT;
+    if (SESS.playing && !st.r.playing) onSessionEnded();
+  }
+  if (MORPH) updateMorph(st);
+  updateLfoMeters(st);
+  const playing = SESS.playing;
+  const cur = playing ? currentValues() : null;
+
+  // flicker
+  let paused = false;
+  if (st && flickerOn) {
+    let inten = playing ? cur.intensity : S.v.intensity, ph = playing ? cur.phaseOff : S.v.phaseOff;
+    if (SESS.lfos.length) { const k = lfoClock(st), dt = st.c - st.r.t; inten = lfoVisual('intensity', inten, st.r.lfo, dt, k.t, k.B); ph = lfoVisual('phaseOff', ph, st.r.lfo, dt, k.t, k.B); }
+    const rgb = playing && SESS.color.length ? evalColor(SESS.pos) : S.color;
+    let a;
+    if (st.beat > FLICKER_MAX) { a = 0.5; paused = true; }
+    else { const x = Math.cos(2 * Math.PI * (st.phase + ph / 360)); a = S.style === 'sin' ? 0.5 + 0.5 * x : (x >= 0 ? 1 : 0); }
+    paint(a * inten / 100, rgb);
+  } else if (painted) resetPaint();
+
+  // session display (zoomed in: page along with the playhead)
+  if (playing && !thumbDrag && (SESS.pos > VIEW.t1 || SESS.pos < VIEW.t0)) setView(SESS.pos - viewLen() * 0.02, viewLen());
+  showPlayhead();
+  if (playing) for (const id in SESS.env) if (SESS.env[id].length) showParam(id, cur[id]);
+  if (ts - lastSlow > 120 || playing !== wasPlaying) {
+    lastSlow = ts; wasPlaying = playing;
+    const c = cur || currentValues();
+    if (playing || MORPH) updateReadout(c);
+    if (playing && SESS.color.length) showColor(evalColor(SESS.pos));
+    for (const id in LANES) showLaneValue(LANES[id], c);
+    for (const l of SESS.lfos) if (l.mode === 'beat') { const P = lfoPanels.get(l.seed); if (P) { const t = lfoInfo(l); if (P.info.textContent !== t) P.info.textContent = t; } }
+    if (ctx && ctx.state === 'running' && !$('status').classList.contains('err')) {
+      const lat = (ctx.outputLatency || ctx.baseLatency || 0) * 1000;
+      setStatus(`Engine: ${engine && engine.mode === 'worklet' ? 'AudioWorklet' : 'compatibility mode'} · audio latency ≈ ${fmt(lat, 0)} ms · display ≈ ${fmt(1000 / frameDur, 0)} Hz`
+        + (paused ? ` · flicker paused (beat ${fmt(st.beat, 1)} Hz > ${FLICKER_MAX} Hz)` : ''));
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ================= Init =================
+buildAddMenu(); buildLfoMenu();
+try { const raw = localStorage.getItem(SAVE_KEY); if (raw) deserialize(JSON.parse(raw)); } catch (e) { console.warn('Autosave not restored:', e); }
+applyAll();
+loadMidi(); buildMidiTable(); $('midiCh').value = MIDI.channel;
+if (MIDI.enabled) enableMidi();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
