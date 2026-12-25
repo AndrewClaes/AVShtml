@@ -6,6 +6,9 @@ html app for brain entrainment
 > WARNING a note on light
 > flicker stimulation is not suitable for people with photosensitive epilepsy. The warning stays visible in the app, and every video export can start with a 5-second warning screen.
 
+## live link
+https://andrewclaes.net/attachments/AVShtml_v0.9.html
+
 ## what
 - **sound** · a bank of 48 harmonic pairs. Every pair beats at exactly the same rate (right minus left = the beat frequency) and all pairs share one beat phase, so the whole spectrum pulses together instead of smearing.
 - **light** · a full-screen flicker that is phase-locked to that beat: at 0° phase the screen is brightest at the moment left and right are in phase.
